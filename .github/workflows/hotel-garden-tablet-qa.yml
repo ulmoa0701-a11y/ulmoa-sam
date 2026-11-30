@@ -1,0 +1,43 @@
+name: Hotel Garden Tablet Touch Readiness QA
+on:
+  pull_request:
+    paths:
+      - 'qa/hotel-garden-tablet-qa.mjs'
+      - '.github/workflows/hotel-garden-tablet-qa.yml'
+      - 'lab/babylon-hotel-garden/**'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'qa/hotel-garden-tablet-qa.mjs'
+      - '.github/workflows/hotel-garden-tablet-qa.yml'
+      - 'lab/babylon-hotel-garden/**'
+permissions:
+  contents: read
+jobs:
+  browser-tablets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    env:
+      HOTEL_GARDEN_URL: http://127.0.0.1:8765/lab/babylon-hotel-garden/
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare browser and site
+        run: |
+          npm install --no-save --no-audit --no-fund puppeteer-core@latest
+          echo "CHROME_PATH=$(which google-chrome || which chromium)" >> "$GITHUB_ENV"
+          nohup python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/tablet-web.log 2>&1 &
+          sleep 2
+      - name: Emulate touch on tablet portrait, landscape and compact
+        run: node qa/hotel-garden-tablet-qa.mjs
+      - name: Preserve QA screenshots and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hotel-garden-tablet-readiness
+          path: qa/results/hotel-garden-tablet-*
+          if-no-files-found: warn
+          retention-days: 7
