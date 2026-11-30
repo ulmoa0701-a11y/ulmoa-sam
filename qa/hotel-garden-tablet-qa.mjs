@@ -67,7 +67,15 @@ for(const c of cases){
   const eyeDiagBefore=await page.evaluate(()=>{const el=document.querySelector('[data-action="slash"]'),r=el.getBoundingClientRect(),top=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {stage:window.__ulmoaGardenFeedbackV6.state().stage,modal:document.getElementById("dialog").classList.contains("show"),slashHidden:el.classList.contains("hidden"),touchTop:top?.id||top?.getAttribute("data-action")||top?.tagName}});
   console.log("TABLET_EYE_DIAG",c.name,JSON.stringify({eye,slash,...eyeDiagBefore}));
   if(eyeDiagBefore.modal)await tap('#dialogBtn');
+  await page.evaluate(()=>{
+   window.__tabletFingerDiag=[];
+   for(const name of ["pointerdown","touchstart","pointerup","pointercancel","click"]){
+    document.addEventListener(name,e=>window.__tabletFingerDiag.push({type:name,target:e.target?.dataset?.action||e.target?.id||e.target?.tagName,stage:window.__ulmoaGardenFeedbackV6.state().stage,dialog:document.getElementById("dialog").classList.contains("show")}),true);
+   }
+  });
   await tap('#touchAction [data-action="slash"]');
+  const fingerDiag=await page.evaluate(()=>window.__tabletFingerDiag);
+  console.log("TABLET_FINGER_DIAG",c.name,JSON.stringify(fingerDiag));
   const slashTouch=await page.evaluate(()=>window.__tabletSlashTouch);
   console.log("TABLET_F_TOUCH",c.name,slashTouch);
   check("fSlashReceivesTouch",eye&&slash&&slashTouch===1);
