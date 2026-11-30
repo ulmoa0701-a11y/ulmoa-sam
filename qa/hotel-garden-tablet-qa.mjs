@@ -32,13 +32,17 @@ for(const c of cases){
    return {screen:[innerWidth,innerHeight],overflow:document.documentElement.scrollWidth>innerWidth+5,move,action,button,jump,dialog,hud};
   });
   check("noHorizontalOverflow",!layout.overflow);
-  check("directionPadTouchable",layout.button?.visible&&layout.button.hit&&layout.button.w>=45&&layout.button.h>=45);
-  check("jumpButtonTouchable",layout.jump?.visible&&layout.jump.hit&&layout.jump.w>=55&&layout.jump.h>=45);
   check("touchPadsDoNotOverlap",layout.move?.right+12<layout.action?.left);
   check("startDialogTouchable",layout.dialog?.hit&&layout.dialog?.w>=100);
   await page.screenshot({path:"qa/results/hotel-garden-"+c.name+"-start.png"});
   await tap("#dialogBtn");
   check("startByFingerTap",await page.$eval("#dialog",e=>!e.classList.contains("show")));
+  const gameplayHits=await page.evaluate(()=>{
+   function touchable(s){const e=document.querySelector(s),r=e.getBoundingClientRect();return {width:r.width,height:r.height,visible:getComputedStyle(e).display!=="none",hit:document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===e};}
+   return {move:touchable('#touchMove [data-move="up"]'),jump:touchable('#touchAction [data-action="jump"]')};
+  });
+  check("directionPadTouchable",gameplayHits.move.visible&&gameplayHits.move.hit&&gameplayHits.move.width>=45&&gameplayHits.move.height>=45);
+  check("jumpButtonTouchable",gameplayHits.jump.visible&&gameplayHits.jump.hit&&gameplayHits.jump.width>=55&&gameplayHits.jump.height>=45);
   let before=await state();
   const [mx,my]=await center('#touchMove [data-move="up"]');
   await pts("touchStart",[[1,mx,my]]);await wait(900);await pts("touchEnd",[]);await wait(220);
@@ -60,8 +64,13 @@ for(const c of cases){
   check("qTrapReceivesTouch",trap&&await page.evaluate(()=>window.__tabletTrapTouch===1));
   const eye=await page.evaluate(()=>window.__ulmoaGardenV2.previewBoss("eye"));
   const slash=await page.evaluate(()=>{const el=document.querySelector('[data-action="slash"]');window.__tabletSlashTouch=0;el.addEventListener("pointerdown",()=>window.__tabletSlashTouch++,{once:true});return !el.classList.contains("hidden")});
+  const eyeDiagBefore=await page.evaluate(()=>{const el=document.querySelector('[data-action="slash"]'),r=el.getBoundingClientRect(),top=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {stage:window.__ulmoaGardenFeedbackV6.state().stage,modal:document.getElementById("dialog").classList.contains("show"),slashHidden:el.classList.contains("hidden"),touchTop:top?.id||top?.getAttribute("data-action")||top?.tagName}});
+  console.log("TABLET_EYE_DIAG",c.name,JSON.stringify({eye,slash,...eyeDiagBefore}));
+  if(eyeDiagBefore.modal)await tap('#dialogBtn');
   await tap('#touchAction [data-action="slash"]');
-  check("fSlashReceivesTouch",eye&&slash&&await page.evaluate(()=>window.__tabletSlashTouch===1));
+  const slashTouch=await page.evaluate(()=>window.__tabletSlashTouch);
+  console.log("TABLET_F_TOUCH",c.name,slashTouch);
+  check("fSlashReceivesTouch",eye&&slash&&slashTouch===1);
   await page.screenshot({path:"qa/results/hotel-garden-"+c.name+"-touch.png"});
   check("noScriptErrors",errors.length===0);
   check("noHTTPFailures",http.length===0);
