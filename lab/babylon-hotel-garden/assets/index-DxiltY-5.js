@@ -1576,3 +1576,21 @@ window.__ulmoaGardenFeedbackV7={
 };
 
 Dm(0),Mm(),Promise.all([import("./default.vertex-Cet2a78q.js"),import("./default.fragment-Dmq640E3.js")]).then(()=>{window.__hgShadersReady=true;Jf.runRenderLoop(()=>Yf.render())}).catch(e=>{window.__hgShaderError=String(e);Jf.runRenderLoop(()=>Yf.render())}),window.addEventListener(`resize`,()=>Jf.resize());export{F as C,ne as E,Re as S,P as T,Zt as _,vr as a,Bt as b,G as c,W as d,In as f,R as g,L as h,Ci as i,rr as l,H as m,nc as n,pr as o,Ln as p,Ti as r,dr as s,nd as t,U as u,en as v,Te as w,Ue as x,Xt as y};
+/* HOTEL GARDEN V8: camera-only zoom, preserving gameplay and touch controls. */
+{
+ const base=Xf.fov, levels=[0.85,1,1.2,1.4,1.6,1.85];
+ const coarse=()=>matchMedia("(pointer: coarse)").matches||navigator.maxTouchPoints>0;
+ let level=coarse()?3:1;
+ const panel=document.createElement("div");
+ panel.id="hgZoomPanel";panel.setAttribute("role","group");panel.setAttribute("aria-label","화면 확대 축소");
+ panel.style.cssText="position:absolute;right:12px;top:50%;transform:translateY(-50%);z-index:14;display:flex;flex-direction:column;align-items:center;gap:4px;padding:5px;background:rgba(10,24,32,.78);border:1px solid #ffffff60;border-radius:12px;color:#fff;touch-action:manipulation;user-select:none";
+ const label=document.createElement("span");label.style.cssText="font:600 11px sans-serif;white-space:nowrap";label.textContent="화면";
+ const btn=(id,txt,title)=>{const b=document.createElement("button");b.id=id;b.type="button";b.textContent=txt;b.title=title;b.setAttribute("aria-label",title);b.style.cssText="width:44px;height:44px;padding:0;margin:0;border:1px solid #ffffff75;border-radius:8px;background:#203a4b;color:#fff;font:bold 23px sans-serif;touch-action:manipulation;cursor:pointer";for(const e of ["pointerdown","pointerup","touchstart","touchend","keydown","keyup"])b.addEventListener(e,ev=>ev.stopPropagation());return b};
+ const plus=btn("hgZoomIn","+","화면 확대"),minus=btn("hgZoomOut","−","화면 축소"),reset=btn("hgZoomReset","↺","기본 화면");reset.style.fontSize="20px";
+ const readout=document.createElement("span");readout.id="hgZoomReadout";readout.style.cssText="font:600 11px sans-serif";
+ function apply(){Xf.fov=2*Math.atan(Math.tan(base/2)*levels[level]);readout.textContent=Math.round(100/levels[level])+"%";plus.disabled=level===0;minus.disabled=level===levels.length-1;plus.style.opacity=plus.disabled?".4":"1";minus.style.opacity=minus.disabled?".4":"1";}
+ plus.addEventListener("click",()=>{level=Math.max(0,level-1);apply()});minus.addEventListener("click",()=>{level=Math.min(levels.length-1,level+1);apply()});reset.addEventListener("click",()=>{level=coarse()?3:1;apply()});
+ panel.append(label,plus,readout,minus,reset);document.getElementById("game").append(panel);apply();
+ window.__ulmoaGardenZoom={state:()=>({fov:Xf.fov,base,level,scale:levels[level],camera:Xf.name})};
+}
+
