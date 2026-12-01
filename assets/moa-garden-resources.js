@@ -90,7 +90,7 @@ function render(type,area){
 function setView(next,updateURL=true){
  view=next;
  if(garden==='music'&&view==='games'){
-  root.querySelectorAll('.game-card').forEach(c=>c.hidden=topic!=='all'&&c.dataset.gardenTopic!==topic);
+  root.querySelectorAll('.game-card').forEach(c=>c.hidden=topic!=='all'&&!String(c.dataset.gardenTopic||'').split(/\s+/).includes(topic));
   if(![...root.querySelectorAll('.game-card')].some(c=>!c.hidden))view='materials';
  }
  if(garden==='cognitive'&&view==='games'){
