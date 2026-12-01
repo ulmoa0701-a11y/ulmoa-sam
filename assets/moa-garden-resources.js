@@ -34,7 +34,9 @@ const entries={
    {areas:['rhythm','notation'],kind:'악보 자료 · PDF',title:'16분 리듬 예시',desc:'4/4박자 안에서 16분음표 길이를 살펴보는 울모아 제작 자료',path:'materials/heart-score/sixteenth-rhythm_landscape.pdf'},
    {areas:['rhythm','notation'],kind:'악보 자료 · PDF',title:'점8분·16분 리듬 예시',desc:'점8분음표와 16분음표 길이를 비교하는 울모아 제작 자료',path:'materials/heart-score/dotted-rhythm_landscape.pdf'},
    {areas:['notation','recorder'],kind:'색깔악보 · PDF',title:'작은별 색깔악보',desc:'계이름을 보며 연주 순서를 따라가는 인쇄용 악보',path:'materials/heart-score/twinkle_landscape.pdf'},
-   {areas:['notation','recorder'],kind:'음악 도구',title:'하트색깔악보 Studio',desc:'직접 악보를 만들거나 공개된 샘플곡을 불러오는 도구',path:'heart-score/'},
+   {areas:['notation','recorder'],kind:'음악 도구',title:'하트 색깔악보 만들기',desc:'직접 악보를 만들거나 공개된 샘플곡을 불러오는 도구',path:'heart-score/'},
+   {areas:['notation','recorder','rhythm'],kind:'음악 도구',title:'하트 색깔악보 따라 연주하기',desc:'모아가 가리키는 계이름을 보며 음악에 맞춰 연주하기',path:'boomwhacker/heart-playalong-v4/'},
+   {areas:['notation','recorder','rhythm'],kind:'음악 도구',title:'붐웨커 음표 따라치기',desc:'내려오는 색깔 음표를 보며 알맞은 때에 연주하기',path:'boomwhacker/'},
    {areas:['rhythm','notation','recorder'],kind:'음악 자료 책장',title:'색깔악보 전체 보기',desc:'나비야·작은별·리듬 예시 등 기존 음악 자료를 모아보기',path:'materials/#musicShelf'}
   ],
   learn:[

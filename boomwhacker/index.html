@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<title>붐웨커 Studio · 일단 해봄노트</title>
+<title>붐웨커 음표 따라치기 · 일단 해봄노트</title>
 <style>
 :root{--ink:#17233b;--muted:#738095;--line:#dce6ef;--panel:#fff;--shadow:0 12px 30px rgba(60,82,110,.10)}*{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Pretendard,"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:var(--ink);background:linear-gradient(#f9fcff,#f2f7ff)}button,input,select{font:inherit}button,select{cursor:pointer}.app{width:min(1440px,100%);margin:auto;padding:10px 10px 36px}.top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:14px}.brand small{display:block;color:var(--muted);font-size:12px}.brand h1{margin:2px 0 0;font-size:clamp(27px,5vw,40px);letter-spacing:-.04em}.brand p{margin:7px 0 0;color:var(--muted);font-size:14px}.back{border:1px solid var(--line);background:#fff;border-radius:999px;padding:9px 12px;text-decoration:none;font-weight:850;font-size:13px;white-space:nowrap;color:var(--ink)}.layout{display:grid;grid-template-columns:340px minmax(0,1fr);gap:10px}.panel{background:rgba(255,255,255,.96);border:1px solid #e1e8ef;border-radius:24px;box-shadow:var(--shadow)}.controls{padding:14px;align-self:start;position:sticky;top:8px}.sec+.sec{border-top:1px solid #edf1f5;margin-top:15px;padding-top:15px}.label{font-size:12px;font-weight:900;color:#68758a;margin-bottom:7px}.songTitle{font-size:22px;font-weight:950}.meta,.hint{color:var(--muted);font-size:12px;line-height:1.5;margin-top:5px}.rhythmGuide{display:none;margin-top:10px;padding:12px;border:1px solid #b8dce5;background:#ebfaff;border-radius:13px;color:#28475f;font-size:13px;line-height:1.5}
 .rhythmGuide.show{display:flex;flex-direction:column;gap:5px}
@@ -570,7 +570,7 @@ body[data-display-mode="instrument"] .fallLabel{font-size:32px;min-width:46px;mi
 </head>
 <body>
 <div class="app">
-<header class="top"><div class="brand"><small>일단 해봄노트 · 울모아쌤</small><h1>🥁 붐웨커 Studio</h1><p>색을 보고 치고, 떨어지는 노트를 따라 연주해요.</p></div><a class="back" href="../heart-score/">← 하트악보</a></header>
+<header class="top"><div class="brand"><small>일단 해봄노트 · 울모아쌤</small><h1>🥁 붐웨커 음표 따라치기</h1><p>색을 보고 치고, 떨어지는 노트를 따라 연주해요.</p></div><a class="back" href="../heart-score/">← 하트악보</a></header>
 <div class="mobileActions" aria-label="모바일 빠른 조작">
   <div class="mobileSongWrap"><select id="mobileSongSelect" class="mobileSongSelect" aria-label="연주할 곡 선택"><option value="">현재 곡</option></select></div>
   <button id="mobileScoreBtn" class="mobileActionBtn" type="button" aria-controls="mobileScoreSheet" aria-expanded="false">🎼 악보</button>
@@ -1042,7 +1042,7 @@ function scoreSheetCanvas(start=0,count=events.length,paged=false){
   }
   ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.fillStyle='#7d8ba0';
   ctx.font='600 18px "Noto Sans KR","Malgun Gothic",sans-serif';
-  ctx.fillText('울모아쌤  ·  붐웨커 Studio',62,canvas.height-33);
+  ctx.fillText('울모아쌤  ·  붐웨커 음표 따라치기',62,canvas.height-33);
   ctx.textAlign='right';ctx.fillText('총 '+events.length+'개 음표',PRINT_W-62,canvas.height-33);
   return canvas;
 }

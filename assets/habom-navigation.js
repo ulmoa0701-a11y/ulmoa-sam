@@ -36,8 +36,9 @@
         ['마음 이야기 탐험','감정 이해 · 사회성',U('thinking-garden/games/moa-missions/?game=feel')]]}
     ]},
     {id:'music',name:'음악도구',icon:'🎼',items:[
-      ['하트색깔악보 Studio','악보 직접 만들기',U('heart-score/')],
-      ['붐웨커 Studio','색깔 건반·연주',U('boomwhacker/')],
+      ['하트 색깔악보 만들기','계이름·박자 입력과 악보 제작',U('heart-score/')],
+      ['하트 색깔악보 따라 연주하기','모아가 가리키는 계이름에 맞춰 연주',U('boomwhacker/heart-playalong-v4/')],
+      ['붐웨커 음표 따라치기','내려오는 색깔 음표에 맞춰 연주',U('boomwhacker/')],
       ['완성된 색깔악보','PNG·PDF 자료',U('materials/#musicShelf')],
       ['소리정원','새 멜로디·리듬 놀이',U('sound-garden/')],
       ['모아의 노래공방','작사·멜로디 작곡·WAV 저장',U('song-workshop/')],
@@ -171,8 +172,9 @@
     ['모아의 음악탐험','빠르기 높낮이 셈여림 두 가지 듣고 구별하기',U('music-explore/')],
     ['음악놀이 수업안·관찰지','30분 50분 A4 인쇄 PDF 관찰지',U('music-play/guide.html')],
     ['음악도구 모아보기','훅패드 Hookpad 크롬뮤직랩 송메이커 그루브 피자 파타탭 인크레디박스 북마크 사이트',U('music-toolbox/')],
-    ['하트색깔악보 Studio','악보 계이름 하트 악보 만들기 음악',U('heart-score/')],
-    ['붐웨커 Studio','붐웨커 색깔 건반 음악',U('boomwhacker/')],
+    ['하트 색깔악보 만들기','하트색깔악보 Studio 악보 계이름 하트 악보 만들기 음악',U('heart-score/')],
+    ['하트 색깔악보 따라 연주하기','모아의 하트 산책길 하트산책 하트산책길 V4 붐웨커 악보 합주 계이름 연주',U('boomwhacker/heart-playalong-v4/')],
+    ['붐웨커 음표 따라치기','붐웨커 Studio 색깔 건반 음악 낙하형 떨어지는 음표 리듬 연주',U('boomwhacker/')],
     ['리코더 운지','리코더 운지 손가락 음악게임',U('thinking-garden/recorder/')],
     ['박자꽃 톡톡','리듬 박자 음악게임',U('thinking-garden/games/rhythm-touch/')],
     ['인지·기초학습 활동지','인지 기초학습 시각주의 자료 pdf 차근차근',U('materials/#cognitiveShelf')],
