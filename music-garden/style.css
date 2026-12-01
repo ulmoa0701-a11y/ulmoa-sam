@@ -39,3 +39,6 @@ footer{padding:20px 5px 28px;text-align:center;color:#899c94;font-size:12px}
 .song-promo-copy p{font-size:14px;line-height:1.65;font-weight:750;color:#655e76;margin:0;word-break:keep-all}
 .song-promo-link{display:inline-flex;align-items:center;justify-content:center;min-height:53px;flex:0 0 auto;padding:12px 20px;border-radius:14px;background:#6e629b;color:white;font-size:15px;font-weight:950;white-space:nowrap;box-shadow:0 3px 0 #4d4570}
 @media(max-width:550px){.song-workshop-promo{padding:16px;gap:9px}.song-promo-art{font-size:25px}.song-promo-art span:nth-child(2){font-size:28px}.song-promo-copy{flex-basis:100%}.song-promo-link{width:100%;margin-top:3px}}
+
+/* Real app thumbnail for the song workshop; preserve the approved card layout. */
+.song-promo-real{width:clamp(180px,24%,270px);max-width:100%;overflow:hidden;border-radius:15px;border:1px solid #e4e9e4;background:#fff}.song-promo-real img{display:block;width:100%;height:auto;object-fit:contain}@media(max-width:550px){.song-promo-real{width:min(100%,290px)}}
