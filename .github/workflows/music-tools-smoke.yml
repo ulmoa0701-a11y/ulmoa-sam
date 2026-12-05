@@ -39,8 +39,8 @@ jobs:
             "music-toolbox": """
               window.addEventListener('load',()=>{
                 let e=[],shown=()=>[...document.querySelectorAll('.tool')].filter(x=>!x.hidden);
-                if(document.querySelectorAll('.tool').length!==46)e.push('card count');
-                if(new Set([...document.querySelectorAll('.tool')].map(x=>x.dataset.id)).size!==46)e.push('unique cards');
+                if(document.querySelectorAll('.tool').length!==69)e.push('card count');
+                if(new Set([...document.querySelectorAll('.tool')].map(x=>x.dataset.id)).size!==69)e.push('unique cards');
                 let s=document.getElementById('search');
                 s.value='Hookpad';s.dispatchEvent(new Event('input',{bubbles:true}));
                 if(shown().length!==1)e.push('search');
@@ -49,7 +49,7 @@ jobs:
                 document.querySelector('[data-cat="⭐ 저장한 도구"]').click();
                 if(shown().length!==1)e.push('favorites');
                 document.querySelector('[data-cat="특수교육·AAC"]').click();
-                if(shown().length!==5)e.push('special education filter');
+                if(shown().length!==10)e.push('special education filter');
                 document.querySelector('[data-cat="음악 전체"]').click();
                 if(shown().length!==11)e.push('music subset');
                 document.querySelector('[data-cat="전체"]').click();
@@ -57,7 +57,11 @@ jobs:
                 if(!shown().some(x=>x.dataset.id==='mlc')||!shown().some(x=>x.dataset.id==='funmom'))e.push('Korean search');
                 s.value='';s.dispatchEvent(new Event('input',{bubbles:true}));
                 let free=document.getElementById('freeOnly');free.checked=true;free.dispatchEvent(new Event('change',{bubbles:true}));
-                if(shown().length>=46||shown().some(x=>x.dataset.id==='indischool'))e.push('free filter');
+                if(shown().length>=69||shown().some(x=>x.dataset.id==='indischool'))e.push('free filter');
+                free.checked=false;free.dispatchEvent(new Event('change',{bubbles:true}));
+                document.querySelector('[data-quick="화폐"]').click();
+                if(!shown().some(x=>x.dataset.id==='todo'))e.push('quick activity search');
+                if(document.querySelectorAll('.example-link').length!==32)e.push('example links');
                 if(document.documentElement.scrollWidth>innerWidth+3)e.push('horizontal overflow');
                 if(![...document.querySelectorAll('.tool-bottom a')].every(a=>a.target==='_blank'&&a.rel.includes('noopener')))e.push('external links');
                 document.documentElement.setAttribute('data-music-smoke',e.length?'FAIL '+e.join(','):'PASS');
