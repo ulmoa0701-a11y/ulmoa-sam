@@ -36,6 +36,9 @@ for(const [label,width,height] of [
       shortcuts:links.map(x=>x.getAttribute('href')),
       featured:[...document.querySelectorAll('.desk-collage.featured-two>a.feature-card')].map(x=>x.getAttribute('href')),
       approvedMusic:!!document.querySelector('.feature-music img[src*="moa-music-garden-approved.webp"]'),
+      resourceDoor:document.querySelector('.hb-resource-door')?.getAttribute('href'),
+      mainMenuCount:document.querySelectorAll('.hb-nav-links > .hb-menu,.hb-nav-links > .hb-nav-link').length,
+      resourceNav:!!document.querySelector('.hb-nav-links > a[href="music-toolbox/"]'),
       scrollWidth:document.documentElement.scrollWidth,
       navLabels:[...document.querySelectorAll('.note-nav a')].map(x=>x.textContent.trim()),
       searchField:!!document.querySelector('#toolSearch'),
@@ -54,6 +57,7 @@ for(const [label,width,height] of [
     label+': a secondary shortcut disappeared');
   check(state.featured.join('|')==='gardens/#cognitive|music-garden/'&&state.approvedMusic,
     label+': approved featured garden art or routes changed');
+  check(state.resourceDoor==='music-toolbox/'&&state.mainMenuCount===6&&state.resourceNav,label+': resource access or six-group nav missing');
   check(state.scrollWidth<=width+3,label+': horizontal scrolling '+state.scrollWidth);
   check(state.socialOverlay==='static',label+': social bar covers homepage content');
   for(const href of state.shortcuts){

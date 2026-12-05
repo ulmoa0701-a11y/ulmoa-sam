@@ -6,7 +6,7 @@
   const root=nav.classList.contains('note-nav')?'':'../';
   const U=(p)=>root+p;
   const groups=[
-    {id:'games',name:'게임',icon:'🎮',sections:[
+    {id:'games',name:'게임·활동',icon:'🎮',sections:[
       {name:'모아의 인지정원',icon:'👀',desc:'기초 인지 · 21개',href:U('gardens/#cognitive'),links:[
         ['같은 모양 찾기','시각변별 · 기초인지',U('thinking-garden/?game=sameShape')],
         ['순서 기억하기','기억 · 순서화',U('thinking-garden/?game=memory')],
@@ -40,6 +40,8 @@
       ['하트 색깔악보 따라 연주하기','모아가 가리키는 계이름에 맞춰 연주',U('boomwhacker/heart-playalong-v4/')],
       ['붐웨커 음표 따라치기','내려오는 색깔 음표에 맞춰 연주',U('boomwhacker/')],
       ['완성된 색깔악보','PNG·PDF 자료',U('materials/#musicShelf')],
+      ['기타 코드 찾기·연습','코드 운지·가상 기타',U('guitar-lab/')],
+      ['기타 쉬운 곡 연주하기','악보·박자·자동 코드 전환',U('guitar-lab/?tab=song')],
       ['소리정원','새 멜로디·리듬 놀이',U('sound-garden/')],
       ['모아의 노래공방','작사·멜로디 작곡·WAV 저장',U('song-workshop/')],
       ['음악 사이트 모아보기','송메이커·훅패드 외부 링크',U('music-toolbox/?category=music')],
@@ -50,30 +52,30 @@
       ['실물 악기 이어하기','기타 피아노 붐웨커 리코더 12활동 A4',U('music-play/practice.html')]]},
     {id:'materials',name:'활동지',icon:'📂',items:[
       ['자료실 전체','인쇄·다운로드 자료',U('materials/')],
-      ['교육 사이트·수업자료 모아보기','특수교육·학습지·교육게임·AI 외부 링크',U('music-toolbox/')],
       ['인지·기초학습','차근차근 자료',U('materials/#cognitiveShelf')],
       ['사회성·의사소통','관계·사과 연습 자료',U('materials/#socialShelf')],
       ['생활·자기관리','일상생활 자료',U('materials/#lifeShelf')],
       ['음악활동 자료','하트색깔악보',U('materials/#musicShelf')]]},
-    {id:'terms',name:'알아봄',icon:'📖',href:U('notes/')},
-    {id:'story',name:'이야기해봄',icon:'💬',href:U('request/')},
-    {id:'brain',name:'뇌지도',icon:'🧠',href:U('brain-map/')},
-    {id:'parents',name:'찾아봄',icon:'🔎',items:[
+    {id:'resources',name:'수업자료 찾기',icon:'🔎',href:U('music-toolbox/')},
+    {id:'terms',name:'알아봄',icon:'📖',items:[
+      ['알아봄 · 용어사전','인지·교육·발달 개념',U('notes/')],
+      ['뇌지도','뇌의 기능과 생활 장면',U('brain-map/')],
       ['찾아봄 전체','발달·행동·일상별 안내',U('parents/')],
       ['말·의사소통','언어·표현 살펴보기',U('parents/#speech')],
       ['주의·기억·학습','일상에서 관찰하기',U('parents/#attention')],
       ['감정·행동','상황과 반응 기록하기',U('parents/#emotion')],
       ['사회성·친구관계','놀이와 관계',U('parents/#social')],
       ['생활·자립','일상생활의 작은 단계',U('parents/#daily')]]},
-    {id:'support',name:'지원정보',icon:'🧭',items:[
+    {id:'more',name:'더보기',icon:'⋯',items:[
       ['지원정보 전체','공식 정보 모아보기',U('info/')],
       ['바우처·치료비','지원·신청정보',U('info/#voucher')],
       ['특수교육·학교','선정·학교생활',U('info/#special')],
       ['부모·가족 지원','양육·돌봄 제도',U('info/#family')],
-      ['지역별 지원','지역 서비스 찾기',U('info/#local')]]},
-    {id:'more',name:'더보기',icon:'⋯',items:[
+      ['지역별 지원','지역 서비스 찾기',U('info/#local')],
+      ['청소년 첫 도움 찾기','친구·학교·생활 고민 지원',U('support-first/')],
+      ['이야기해봄','질문·의견·자료 요청',U('request/')],
       ['울모아쌤 소개','사이트를 만든 사람',U('about/')],
-      ['개발 중 미리보기','테스트 공간',U('test/')]]}
+      ['개발실 · 실험 프로그램','아직 검증 중인 프로그램',U('test/')]]}
   ];
   const esc=(v)=>String(v).replace(/[&<>"']/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const submenu=(g)=>g.sections
@@ -172,11 +174,13 @@
     ['모아의 악기합주','드럼 피아노 기타 벨 독립 음량 한 악기 듣기 합주',U('ensemble-garden/')],
     ['모아의 음악탐험','빠르기 높낮이 셈여림 두 가지 듣고 구별하기',U('music-explore/')],
     ['음악놀이 수업안·관찰지','30분 50분 A4 인쇄 PDF 관찰지',U('music-play/guide.html')],
-    ['교육 사이트·수업자료 모아보기','외부 사이트 특수교육 에듀에이블 학습지 펀맘 수학 한글 인지 AAC AI 코딩 훅패드 Hookpad 크롬뮤직랩 송메이커 그루브 피자 북마크',U('music-toolbox/')],
+    ['수업자료 찾기 · 교육 사이트 모아보기','외부 사이트 특수교육 에듀에이블 학습지 펀맘 수학 한글 인지 AAC AI 코딩 훅패드 Hookpad 크롬뮤직랩 송메이커 그루브 피자 북마크',U('music-toolbox/')],
     ['음악 사이트 모아보기','음악도구 훅패드 송메이커',U('music-toolbox/?category=music')],
     ['하트 색깔악보 만들기','하트색깔악보 Studio 악보 계이름 하트 악보 만들기 음악',U('heart-score/')],
     ['하트 색깔악보 따라 연주하기','모아의 하트 산책길 하트산책 하트산책길 V4 붐웨커 악보 합주 계이름 연주',U('boomwhacker/heart-playalong-v4/')],
     ['붐웨커 음표 따라치기','붐웨커 Studio 색깔 건반 음악 낙하형 떨어지는 음표 리듬 연주',U('boomwhacker/')],
+    ['기타 코드 찾기·연습','기타 코드 운지 지판 가상연주',U('guitar-lab/')],
+    ['기타 쉬운 곡 연주하기','비행기 동요 기타 악보 계이름 코드 연주',U('guitar-lab/?tab=song')],
     ['리코더 운지','리코더 운지 손가락 음악게임',U('thinking-garden/recorder/')],
     ['박자꽃 톡톡','리듬 박자 음악게임',U('thinking-garden/games/rhythm-touch/')],
     ['인지·기초학습 활동지','인지 기초학습 시각주의 자료 pdf 차근차근',U('materials/#cognitiveShelf')],
@@ -195,13 +199,14 @@
     ['개발 중 프로그램','테스트 미리보기',U('test/')]
   ];
   const dialog=document.createElement('dialog');dialog.className='hb-find-dialog';dialog.setAttribute('aria-label','사이트에서 바로 찾기');
-  dialog.innerHTML='<div class="hb-find-head"><div><span>일단 해봄</span><h2>무엇을 찾고 있나요?</h2></div><button type="button" class="hb-find-close" aria-label="닫기">×</button></div><label class="hb-find-input"><span aria-hidden="true">⌕</span><input type="search" autocomplete="off" placeholder="예: 작업기억, 붐웨커, 바우처" aria-label="사이트 콘텐츠 찾기"></label><p class="hb-find-helper">등록된 게임·자료·정보 바로가기에서 찾아요.</p><div class="hb-find-results" aria-live="polite"></div>';
+  dialog.innerHTML='<div class="hb-find-head"><div><span>일단 해봄</span><h2>무엇을 찾고 있나요?</h2></div><button type="button" class="hb-find-close" aria-label="닫기">×</button></div><label class="hb-find-input"><span aria-hidden="true">⌕</span><input type="search" autocomplete="off" placeholder="예: 작업기억, 붐웨커, 바우처" aria-label="사이트 콘텐츠 찾기"></label><p class="hb-find-helper">울모아 자체 프로그램과 자료를 찾아요. <a class="hb-external-search" href="'+esc(U('music-toolbox/'))+'">외부 수업자료 찾기 ↗</a></p><div class="hb-find-results" aria-live="polite"></div>';
   document.body.appendChild(dialog);
   const input=dialog.querySelector('input'),results=dialog.querySelector('.hb-find-results');
   const render=()=>{
     const terms=input.value.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean);
     const matches=known.filter(([title,keywords])=>terms.every(t=>(title+' '+keywords).toLocaleLowerCase().includes(t))).slice(0,12);
     results.replaceChildren();
+    const ext=dialog.querySelector('.hb-external-search');ext.href=U('music-toolbox/')+(input.value.trim()?'?q='+encodeURIComponent(input.value.trim()):'');
     if(!matches.length){const p=document.createElement('p');p.textContent='일치하는 바로가기가 없어요. 다른 단어로 검색해 주세요.';results.appendChild(p);return}
     for(const [title,keywords,url] of matches){
       const a=document.createElement('a');a.href=url;a.className='hb-find-result';

@@ -34,9 +34,11 @@ jobs:
           js=(base/'assets/habom-navigation.js').read_text(encoding='utf-8')
           css=(base/'assets/habom-navigation.css').read_text(encoding='utf-8')
           assert "name:'알아봄'" in js
-          assert "name:'뇌지도'" in js
-          assert "name:'찾아봄'" in js
-          assert "name:'이야기해봄'" in js
+          assert "name:'수업자료 찾기'" in js
+          assert "['뇌지도'" in js
+          assert "['찾아봄 전체'" in js
+          assert "['이야기해봄'" in js
+          assert "U('guitar-lab/?tab=song')" in js
           assert 'hb-mobile-toggle' in js and 'hb-find-dialog' in js
           assert 'display:grid!important' in css and '1199px' in css
           assert 'hb-mobile-subgrid' in js and 'hb-show-subcategory' in js
