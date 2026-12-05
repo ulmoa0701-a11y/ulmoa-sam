@@ -61,7 +61,7 @@ jobs:
                 free.checked=false;free.dispatchEvent(new Event('change',{bubbles:true}));
                 document.querySelector('[data-quick="화폐"]').click();
                 if(!shown().some(x=>x.dataset.id==='todo'))e.push('quick activity search');
-                if(document.querySelectorAll('.example-link').length!==32)e.push('example links');
+                if(document.querySelectorAll('.example-link').length!==38)e.push('example links');
                 if(document.documentElement.scrollWidth>innerWidth+3)e.push('horizontal overflow');
                 if(![...document.querySelectorAll('.tool-bottom a')].every(a=>a.target==='_blank'&&a.rel.includes('noopener')))e.push('external links');
                 document.documentElement.setAttribute('data-music-smoke',e.length?'FAIL '+e.join(','):'PASS');
