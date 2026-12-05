@@ -70,6 +70,16 @@ jobs:
               check(meta.songCount===14,'playable catalogue '+meta.songCount);
               check(meta.referenceCount===44,'reference catalogue '+meta.referenceCount);
               check(q('#songCurrent').textContent==='A','default airplane chord');
+              check(q('#scoreGrid').querySelectorAll('.staff-svg').length===8,'airplane staff measures');
+              check(q('#scoreGrid [data-measure="0"]').classList.contains('current'),'initial score marker');
+              q('[data-score-view="names"]').click();
+              check(q('#scoreGrid [data-score-beat="0"]').textContent.includes('도'),'pitch name notation');
+              q('#scoreGrid [data-measure="2"]').click();
+              check(q('#songCurrent').textContent==='E','score measure selects chord');
+              check(q('#scoreGrid [data-measure="2"]').classList.contains('current'),'score selection highlight');
+              q('[data-score-view="staff"]').click();
+              check(q('#scoreGrid .staff-svg')!==null,'staff restored');
+              check(q('#ownSheetFile')!==null,'local score picker');
               check(q('#songCatalog').querySelectorAll('article').length===12,'initial reference page');
               q('#catalogMore').click();
               check(q('#songCatalog').querySelectorAll('article').length===24,'reference pagination');
@@ -81,6 +91,8 @@ jobs:
               q('#customSave').click();
               check(window.__guitarQA().savedSongCount===1,'custom song save');
               check(q('#songSteps').querySelectorAll('button').length===3,'saved chord progression');
+              check(q('#scoreGrid').children.length===3,'custom chord score');
+              check(q('[data-score-view="staff"]').disabled,'custom melody not fabricated');
               check(JSON.parse(localStorage.getItem('ulmoa-guitar-own-songs-v1'))[0].chords.join(' ')==='A E A','persisted song chords');
               q('#playableFilter').value='all';q('#playableFilter').dispatchEvent(new Event('change'));
               q('[data-song-id="legacy"]').click();
