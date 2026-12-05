@@ -81,10 +81,17 @@ try{
     }
     if(name==='home'||name==='brain-map'){
      if(width===1440||width===390){
-       const nav=page.locator('.hb-nav-link[href*="brain-map/"]');
-       await nav.first().waitFor({state:'attached',timeout:12000});
+       const menu=page.locator('.hb-menu-terms');
+       await menu.waitFor({state:'attached',timeout:12000});
+       if(width===390){
+        await page.locator('.hb-mobile-toggle').click();
+        await menu.locator('summary').click();
+       }else await menu.locator('summary').click();
+       const nav=width===390?page.locator('.hb-mobile-subgrid a[href*="brain-map/"]'):menu.locator('.hb-dropdown a[href*="brain-map/"]');
+       await nav.first().waitFor({state:'visible',timeout:12000});
        assert.equal((await nav.first().innerText()).trim().includes('뇌지도'),true,'navigation label updated');
        assert.equal((await nav.first().innerText()).includes('3D 뇌지도'),false,'outdated 3D-only menu gone');
+       await page.keyboard.press('Escape');
      }
     }
     if(true){

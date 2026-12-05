@@ -41,7 +41,10 @@ jobs:
           assert all(x in h for x in ('songTitle','lyricInput','noteGrid','playSong','saveSong','downloadWav','downloadLyrics','downloadProject','savedSongs'))
           assert all(x in a for x in ('synthesizeWav','localStorage','wavBuffer','speechSynthesis','normalizeLyrics','THEMES'))
           assert '@media print' in css and '@media(max-width:480px)' in css
-          assert garden.count('class="game-card ') == 7, 'seven existing music cards must remain'
+          import re
+          routes=re.findall(r'<a class="game-card[^"]*"[^>]*href="([^"]+)"',garden)
+          expected={'../heart-score/','../boomwhacker/heart-playalong-v4/','../boomwhacker/','../thinking-garden/games/rhythm-touch/','../thinking-garden/recorder/','../breath-garden/?mode=beat','../sound-garden/','../rhythm-garden/','../ensemble-garden/','../music-explore/','../guitar-lab/'}
+          assert len(routes)==11 and set(routes)==expected, 'all eleven music cards must remain'
           print('SOURCES AND ORIGINAL GARDEN VERIFIED')
           PY
       - name: Build interactive real-browser wrapper
