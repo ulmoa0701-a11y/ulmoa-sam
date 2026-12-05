@@ -66,10 +66,12 @@ jobs:
                 document.getElementById('resetFilters').click();
                 if(shown().length!==80)e.push('reset filters');
                 let preview=document.getElementById('previewOnly');preview.checked=true;preview.dispatchEvent(new Event('change',{bubbles:true}));
-                if(shown().length!==7||document.querySelectorAll('.sample-image img').length!==17)e.push('source image previews');
+                if(shown().length!==11||document.querySelectorAll('.sample-image img').length!==21)e.push('source image previews');
                 let guide=document.getElementById('guideOnly');guide.checked=true;guide.dispatchEvent(new Event('change',{bubbles:true}));
-                if(shown().length!==73||preview.checked||document.querySelectorAll('.guide-image svg').length!==73)e.push('visual guide previews');
-                if([...document.querySelectorAll('.tool')].some(x=>!x.querySelector('.sample-gallery,.visual-preview')))e.push('every card has preview');
+                if(shown().length!==69||preview.checked||document.querySelectorAll('.source-preview').length!==69)e.push('source-link previews');
+                if([...document.querySelectorAll('.tool')].some(x=>!x.querySelector('.sample-gallery,.visual-preview,.source-preview')))e.push('every card has source or real preview');
+                if(document.querySelectorAll('.guide-image svg').length!==0)e.push('generic placeholder drawings remain');
+                if(new Set([...document.querySelectorAll('.sample-image img')].map(x=>x.getAttribute('src'))).size!==21)e.push('duplicate preview paths');
                 document.getElementById('resetFilters').click();
                 let access=document.getElementById('accessFilter');access.value='teacher';access.dispatchEvent(new Event('change',{bubbles:true}));
                 if(!shown().some(x=>x.dataset.id==='indischool')||shown().some(x=>x.dataset.access!=='teacher'))e.push('teacher authorization filter');
