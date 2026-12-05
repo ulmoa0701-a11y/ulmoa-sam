@@ -39,8 +39,8 @@ jobs:
             "music-toolbox": """
               window.addEventListener('load',()=>{
                 let e=[],shown=()=>[...document.querySelectorAll('.tool')].filter(x=>!x.hidden);
-                if(document.querySelectorAll('.tool').length!==77)e.push('card count');
-                if(new Set([...document.querySelectorAll('.tool')].map(x=>x.dataset.id)).size!==77)e.push('unique cards');
+                if(document.querySelectorAll('.tool').length!==80)e.push('card count');
+                if(new Set([...document.querySelectorAll('.tool')].map(x=>x.dataset.id)).size!==80)e.push('unique cards');
                 let s=document.getElementById('search');
                 s.value='Hookpad';s.dispatchEvent(new Event('input',{bubbles:true}));
                 if(shown().length!==1)e.push('search');
@@ -57,16 +57,16 @@ jobs:
                 if(!shown().some(x=>x.dataset.id==='mlc')||!shown().some(x=>x.dataset.id==='funmom'))e.push('Korean search');
                 s.value='';s.dispatchEvent(new Event('input',{bubbles:true}));
                 let free=document.getElementById('freeOnly');free.checked=true;free.dispatchEvent(new Event('change',{bubbles:true}));
-                if(shown().length!==37||shown().some(x=>x.dataset.price!=='free'))e.push('strict free filter');
+                if(shown().length!==40||shown().some(x=>x.dataset.price!=='free'))e.push('strict free filter');
                 if(shown().some(x=>['wordwall','incredibox','ablebox'].includes(x.dataset.id)))e.push('paid trial or unknown leaked');
                 document.getElementById('instantFree').click();
                 if(!shown().length||shown().some(x=>x.dataset.price!=='free'||x.dataset.access!=='none'))e.push('free no account');
                 let scope=document.getElementById('scopeFilter');scope.value='allowed';scope.dispatchEvent(new Event('change',{bubbles:true}));
-                if(shown().length!==2||!shown().some(x=>x.dataset.id==='printitos'))e.push('center permission filter');
+                if(shown().length!==5||!shown().some(x=>x.dataset.id==='printitos'))e.push('center permission filter');
                 document.getElementById('resetFilters').click();
-                if(shown().length!==77)e.push('reset filters');
+                if(shown().length!==80)e.push('reset filters');
                 let preview=document.getElementById('previewOnly');preview.checked=true;preview.dispatchEvent(new Event('change',{bubbles:true}));
-                if(shown().length!==2||document.querySelectorAll('.sample-image img').length!==7)e.push('source image previews');
+                if(shown().length!==5||document.querySelectorAll('.sample-image img').length!==15)e.push('source image previews');
                 document.getElementById('resetFilters').click();
                 let access=document.getElementById('accessFilter');access.value='teacher';access.dispatchEvent(new Event('change',{bubbles:true}));
                 if(!shown().some(x=>x.dataset.id==='indischool')||shown().some(x=>x.dataset.access!=='teacher'))e.push('teacher authorization filter');
