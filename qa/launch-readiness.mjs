@@ -47,10 +47,10 @@ for(const [label,width,height] of [
   check(state.metaRobots?.includes('noindex'),label+': index enabled before privacy gate');
   check(!!state.ogTitle&&!!state.ogDescription&&state.ogImage?.startsWith('https://'),
     label+': social preview metadata missing');
-  check(state.shortcuts.length===11 && new Set(state.shortcuts).size===11,label+': 11 distinct shortcut destinations are not preserved');
+  check(state.shortcuts.length===12 && new Set(state.shortcuts).size===12,label+': 12 distinct shortcut destinations are not preserved');
   check(state.primary.join('|')==='gardens/#cognitive|materials/|notes/',
     label+': game/material/learn first-visit order differs '+state.primary.join('|'));
-  check(['music-garden/','gardens/#heart','brain-map/','parents/','support-first/','request/'].every(h=>state.shortcuts.includes(h)),
+  check(['music-garden/','guitar-lab/','sound-garden/','music-toolbox/','gardens/#heart','brain-map/','parents/','support-first/','request/'].every(h=>state.shortcuts.includes(h)),
     label+': a secondary shortcut disappeared');
   check(state.featured.join('|')==='gardens/#cognitive|music-garden/'&&state.approvedMusic,
     label+': approved featured garden art or routes changed');
