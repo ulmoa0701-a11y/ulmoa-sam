@@ -66,7 +66,10 @@ jobs:
                 document.getElementById('resetFilters').click();
                 if(shown().length!==80)e.push('reset filters');
                 let preview=document.getElementById('previewOnly');preview.checked=true;preview.dispatchEvent(new Event('change',{bubbles:true}));
-                if(shown().length!==5||document.querySelectorAll('.sample-image img').length!==15)e.push('source image previews');
+                if(shown().length!==7||document.querySelectorAll('.sample-image img').length!==17)e.push('source image previews');
+                let guide=document.getElementById('guideOnly');guide.checked=true;guide.dispatchEvent(new Event('change',{bubbles:true}));
+                if(shown().length!==73||preview.checked||document.querySelectorAll('.guide-image svg').length!==73)e.push('visual guide previews');
+                if([...document.querySelectorAll('.tool')].some(x=>!x.querySelector('.sample-gallery,.visual-preview')))e.push('every card has preview');
                 document.getElementById('resetFilters').click();
                 let access=document.getElementById('accessFilter');access.value='teacher';access.dispatchEvent(new Event('change',{bubbles:true}));
                 if(!shown().some(x=>x.dataset.id==='indischool')||shown().some(x=>x.dataset.access!=='teacher'))e.push('teacher authorization filter');
