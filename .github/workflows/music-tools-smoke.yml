@@ -57,7 +57,17 @@ jobs:
                 if(!shown().some(x=>x.dataset.id==='mlc')||!shown().some(x=>x.dataset.id==='funmom'))e.push('Korean search');
                 s.value='';s.dispatchEvent(new Event('input',{bubbles:true}));
                 let free=document.getElementById('freeOnly');free.checked=true;free.dispatchEvent(new Event('change',{bubbles:true}));
-                if(shown().length>=75||shown().some(x=>x.dataset.id==='indischool'))e.push('free filter');
+                if(shown().length!==35||shown().some(x=>x.dataset.price!=='free'))e.push('strict free filter');
+                if(shown().some(x=>['wordwall','incredibox','ablebox'].includes(x.dataset.id)))e.push('paid trial or unknown leaked');
+                document.getElementById('instantFree').click();
+                if(!shown().length||shown().some(x=>x.dataset.price!=='free'||x.dataset.access!=='none'))e.push('free no account');
+                let scope=document.getElementById('scopeFilter');scope.value='allowed';scope.dispatchEvent(new Event('change',{bubbles:true}));
+                if(shown().length!==2||!shown().some(x=>x.dataset.id==='printitos'))e.push('center permission filter');
+                document.getElementById('resetFilters').click();
+                if(shown().length!==75)e.push('reset filters');
+                let access=document.getElementById('accessFilter');access.value='teacher';access.dispatchEvent(new Event('change',{bubbles:true}));
+                if(!shown().some(x=>x.dataset.id==='indischool')||shown().some(x=>x.dataset.access!=='teacher'))e.push('teacher authorization filter');
+                document.getElementById('resetFilters').click();
                 free.checked=false;free.dispatchEvent(new Event('change',{bubbles:true}));
                 document.querySelector('[data-quick="화폐"]').click();
                 if(!shown().some(x=>x.dataset.id==='todo'))e.push('quick activity search');
