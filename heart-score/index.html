@@ -4082,7 +4082,7 @@ async function runMainScoreImport(file){
  mainImportBusy=true;const input=$('#imageScoreFile'),mode=$('#scoreRecognitionMode'),restore=$('#restoreBeforeImport');input.disabled=true;mode.disabled=true;restore.hidden=true;showImportOriginal(file);updateOcrPreview('');
  try{if(mode.value==='text'){await importScoreFromFile(file)}else{
  importStatus('AI 악보 인식 모듈 준비 중…');
- if(typeof window.importScoreFromFileAI!=='function')await import('./omr-ai-v702.js?v=20261207-meter-recovery');
+ if(typeof window.importScoreFromFileAI!=='function')await import('./omr-ai-v702.js?v=20261207-pickup-frame');
  if(typeof window.importScoreFromFileAI!=='function')throw new Error('AI 인식 모듈을 준비하지 못했습니다.');
  await window.importScoreFromFileAI(file,{strictStaff:true});
  }}catch(err){importStatus('분석 실패: '+err.message,'warn');updateOcrPreview('')}

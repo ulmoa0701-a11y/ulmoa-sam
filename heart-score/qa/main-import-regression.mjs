@@ -7,7 +7,7 @@ const merge=host.match(/function mergeImportedStates\([^\n]+/)[0];
 const f=new Function('emptyState','fileBaseName',merge+';return mergeImportedStates')(()=>({timeN:4,timeD:4}),x=>x);
 const x={title:'Test',timeN:3,timeD:4,keyLabel:'G',pageOrientation:'landscape',measures:[[{note:'솔',dur:3}]]};
 assert.equal(f([x,x]).timeN,3);assert.equal(f([x,x]).keyLabel,'G');assert.equal(f([x,x]).measures.length,2);assert.equal(f([x,null]),null);assert.throws(()=>f([x,{...x,timeN:4}]),/박자표/);
-assert.match(host,/await import\('\.\/omr-ai-v702\.js\?v=20261207-meter-recovery'\)/);assert.match(host,/strictStaff:true/);assert.match(ai,/states.length!==canvases.length/);assert.match(host,/pdf.numPages>maxPages/);assert.match(ai,/\?null:buildCvHybrid/);
+assert.match(host,/await import\('\.\/omr-ai-v702\.js\?v=20261207-pickup-frame'\)/);assert.match(host,/strictStaff:true/);assert.match(ai,/states.length!==canvases.length/);assert.match(host,/pdf.numPages>maxPages/);assert.match(ai,/\?null:buildCvHybrid/);
 console.log('PASS: merge metadata, page omission rejection, mixed meter rejection, default AI route, PDF page limit, non-4/4 hybrid guard');
 
 // Empty visual measure recovery: only exact independent boundaries and ink.
@@ -36,7 +36,7 @@ assert.equal(lost(state([[n,k]]),model,state([[k],[n]])),false);
 assert.equal(lost(state([[n,k]]),model,state([[{...n,dur:2}],[k]])),false);
 console.log('PASS: conflicting exact measure count rejects incomplete import');
 
-const recovery2Source=ai.slice(ai.indexOf('function recoverLostVisualMeasures('),ai.indexOf('function candidateScore('));
+const recovery2Source=ai.slice(ai.indexOf('function recoverLostVisualMeasures('),ai.indexOf('function recoverPrintedPickup('));
 const recovery2=new Function('hasLostMeasureConsensus','measureQa','musicalEvents','scanConnectedHeads','visualBarCandidates','recoverFaintBarlines',recovery2Source+';return recoverLostVisualMeasures')(lost,x=>({exactRatio:x.measures.every(m=>m.reduce((s,e)=>s+e.dur,0)===4)?1:0}),x=>x,staff=>staff.heads,(_g,_w,_h,line)=>line.ink,()=>[]);
 const v2=state([[n,k]]);
 const run2=(v=v2,m=model,b=beat,l=line,st=staff)=>recovery2(v,m,b,[l],[st],null,100,100);
@@ -54,3 +54,26 @@ const rline={...line,fragment:[{ir:{kind:'note'},x:20},{ir:{kind:'rest'},x:80}]}
 assert.equal(run2(rempty,rmodel,rmodel,rline)?.lostVisualRecovered,true);
 assert.equal(run2(rempty,rmodel,rmodel,{...rline,fragment:[rline.fragment[0],{ir:{kind:'rest'},x:45}]}),null);
 console.log('PASS: rest recovery requires visible symbol at decoded position');
+
+const pickupSource=ai.slice(ai.indexOf('function recoverPrintedPickup('),ai.indexOf('function removePageFrame('));
+const pickup=new Function('measureQa',pickupSource+';return recoverPrintedPickup')(s=>({target:s.timeN,sums:s.measures.map(m=>m.reduce((a,e)=>a+e.dur,0)),over:s.measures.filter(m=>m.reduce((a,e)=>a+e.dur,0)>s.timeN).length}));
+const pnote={note:'do',dur:1},pmodel={...state([[pnote],[n],[k]]),noteCount:3,avgConfidence:.95};
+const pvisual={...pmodel,state:{...pmodel.state,measures:[[{...pnote,dur:4}],[n],[k]]}};
+assert.equal(pickup(pmodel,pmodel,pvisual)?.pickupBeats,1);
+assert.equal(pickup(pmodel,{...pmodel,state:{...pmodel.state,measures:[[{...pnote,dur:2}],[n],[k]]}},pvisual),null);
+assert.equal(pickup(pmodel,pmodel,{...pvisual,state:{...pvisual.state,measures:[pvisual.state.measures[0],[k],[n]]}}),null);
+console.log('PASS: verified first-measure pickup is preserved; no beat padding');
+
+const wholeSource=ai.slice(ai.indexOf('function recoverWholeNotePitch('),ai.indexOf('function candidateScore('));
+const wholeModel={...state([[{note:'B',dur:4}]]),noteCount:1};
+const wholeHybrid={...state([[{note:'wrong',dur:4}]]),noteCount:1};
+const wholeStaff={spacing:10,lines:[20,30,40,50,60],img:{},heads:[{x:50,y:40}]};
+const wholeLine={fragment:[{ir:{kind:'note',pitch:{step:'B',octave:4,alter:0}},e:{note:'B',dur:4}}]};
+const wholeRecover=(ink,form,ovals=[])=>new Function('measureQa','musicalEvents','scanConnectedHeads','scanHollowHeads','scanRhythm','W',wholeSource+';return recoverWholeNotePitch')(
+  ()=>({exactRatio:1}),x=>x,s=>s.heads,()=>ovals,()=>form,{omrGrayAt:ink});
+const goodInk=(im,x,y)=>Math.abs(x-50)<=6&&Math.abs(y-40)<=4?0:255;
+const wrongInk=(im,x,y)=>Math.abs(x-50)<=6&&Math.abs(y-30)<=4?0:255;
+assert.equal(wholeRecover(goodInk,{dur:4,hollow:true,stem:null})(wholeModel,wholeModel,wholeHybrid,[wholeLine],[wholeStaff])?.wholePitchRecovered,true);
+assert.equal(wholeRecover(wrongInk,{dur:4,hollow:true,stem:null})(wholeModel,wholeModel,wholeHybrid,[wholeLine],[wholeStaff]),null);
+assert.equal(wholeRecover(goodInk,{dur:1,hollow:false})(wholeModel,wholeModel,wholeHybrid,[wholeLine],[wholeStaff]),null);
+console.log('PASS: whole-note pitch recovery requires printed ink at the same staff height');
