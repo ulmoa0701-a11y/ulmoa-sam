@@ -10,6 +10,7 @@ import {scanConnectedHeads,scanPitchFromY,scanRhythm,scanHollowHeads} from './om
 import {planBarRows} from './omr-bar-consensus-v1.mjs?v=703';
 import {recoverFaintBarlines} from './omr-bar-rescue-v1.mjs?v=703';
 
+import {readMaestroPage} from './omr-vector-maestro-v1.mjs?v=1';
 const W=window;
 const ORT_VERSION='1.27.0';
 const ORT_BASE=`https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`;
@@ -615,7 +616,7 @@ function scanTitleCandidates(data,canvas){
   for(const row of rows){const sorted=row.words.sort((a,b)=>a.bbox.x0-b.bbox.x0),groups=[];for(const w of sorted){const last=groups.at(-1),prev=last?.at(-1);if(!last||w.bbox.x0-prev.bbox.x1>Math.max(row.h,w.bbox.y1-w.bbox.y0)*3)groups.push([w]);else last.push(w);}for(const group of groups){const bbox={x0:Math.min(...group.map(w=>w.bbox.x0)),x1:Math.max(...group.map(w=>w.bbox.x1)),y0:Math.min(...group.map(w=>w.bbox.y0)),y1:Math.max(...group.map(w=>w.bbox.y1))};candidates.push({text:group.map(w=>w.text.trim()).join(' '),bbox});}}
   return candidates;
 }
-async function recognizeCanvas(canvas,filename,pageIndex){
+async function recognizeCanvas(canvas,filename,pageIndex,vectorFallback=null){
   canvas=removePageFrame(canvas);
   const rt=await ensureRuntime(),gray=canvasGray(canvas),chosen=choosePreprocess(rt,gray,canvas.width,canvas.height);if(!chosen)return{staffDetected:false};
   const {pre,inputs,threshold}=chosen;if(!(pre.inputs||[]).length)return{staffDetected:false};if(!inputs.length)return{staffDetected:true,ok:false,reason:'오선은 찾았지만 본문 악보 줄을 안정적으로 분리하지 못했습니다.'};
@@ -694,7 +695,7 @@ async function recognizeCanvas(canvas,filename,pageIndex){
     return rank(b)-rank(a);
   })[0]),q=measureQa(built.state),staves=lines.length,suspiciousShort=staves>=3&&built.state.measures.length<=4,enough=built.noteCount>=Math.max(6,staves*3)&&built.state.measures.length>=Math.max(2,Math.floor(staves*.8)),rhythmOk=built.segmentation==='printed-pickup'?true:built.segmentation==='cv-hybrid'?(q.over===0&&q.exactRatio>=.99):built.segmentation==='visual-fit'?(q.over===0&&q.exactRatio>=.99&&built.barGeometry?.support>=2&&((built.correctionAvg<=.20&&built.rawExactRatio>=.75)||(built.correctionAvg<=.12&&built.rawExactRatio>=.40&&built.barGeometry?.support>=3))):(q.over===0&&(q.exactRatio>=.9||(built.state.measures.length<=2&&q.exactRatio>=.5))),confOk=built.avgConfidence>=.45,shapeOk=!built.shapeEvidence||built.shapeEvidence.every(row=>row.every(e=>Number.isFinite(e.rhythm.dur)&&e.rhythm.dur>0));
   const lostMeasureConsensus=hasLostMeasureConsensus(built,modelBuilt,beatBuilt);
-  W.dispatchEvent(new CustomEvent('ulmoa:omr-analysis',{detail:{version:'702',staves,threshold,boxes:lines.map(l=>l.input.box),state:built.state,noteCount:built.noteCount,restCount:built.restCount||0,barGeometry:built.barGeometry,quality:q,shapeEvidence:built.shapeEvidence,segmentation:built.segmentation,emptyVisualRecovered:!!built.emptyVisualRecovered,wholePitchRecovered:!!built.wholePitchRecovered,pickupBeats:built.pickupBeats||0,lostVisualRecovered:!!built.lostVisualRecovered,boundaryProof:built.boundaryProof,lostMeasureConsensus,accepted:!lostMeasureConsensus&&!suspiciousShort&&enough&&rhythmOk&&confOk&&shapeOk,
+  if(!(vectorFallback&&(lostMeasureConsensus||suspiciousShort||!enough||!rhythmOk||!confOk||!shapeOk)))W.dispatchEvent(new CustomEvent('ulmoa:omr-analysis',{detail:{version:'702',staves,threshold,boxes:lines.map(l=>l.input.box),state:built.state,noteCount:built.noteCount,restCount:built.restCount||0,barGeometry:built.barGeometry,quality:q,shapeEvidence:built.shapeEvidence,segmentation:built.segmentation,emptyVisualRecovered:!!built.emptyVisualRecovered,wholePitchRecovered:!!built.wholePitchRecovered,pickupBeats:built.pickupBeats||0,lostVisualRecovered:!!built.lostVisualRecovered,boundaryProof:built.boundaryProof,lostMeasureConsensus,accepted:!lostMeasureConsensus&&!suspiciousShort&&enough&&rhythmOk&&confOk&&shapeOk,
     visualOpticalDebug:visualBuilt.opticalDebug,
     candidateDiagnostics:[modelBuilt,visualBuilt,beatBuilt,hybridBuilt].filter(Boolean).map(v=>({
       method:v.segmentation||'model',measures:v.state.measures.length,notes:v.noteCount,
@@ -730,12 +731,28 @@ async function pdfScanCanvases(file){
       }
     }
     if(!canvas){const vp=page.getViewport({scale:2.05});canvas=document.createElement('canvas');canvas.width=Math.round(vp.width);canvas.height=Math.round(vp.height);const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);await page.render({canvasContext:ctx,viewport:vp}).promise;}
+    if(hasVector&&!rotated){
+      try{
+        const fontNames={};
+        for(let j=0;j<ops.fnArray.length;j++)if(ops.fnArray[j]===OPS.setFont){
+          const id=ops.argsArray[j][0];if(!(id in fontNames))fontNames[id]=page.commonObjs.get(id)?.name||'';
+        }
+        canvas.vectorScore=readMaestroPage(ops,OPS,fontNames,W.ev);
+      }catch(err){console.warn('Embedded notation unavailable',err);}
+    }
     pages.push(canvas);
   }await pdf.destroy();return pages;
 }
 async function aiImport(file,options={}){
   if(!file)return;busy();status('AI 악보 인식 준비 중…');
-  try{const isPdf=/pdf$/i.test(file.type)||/\.pdf$/i.test(file.name||''),canvases=isPdf?await pdfScanCanvases(file):[await W.fileToCanvas(file,2200)],states=[],stats=[];let anyStaff=false;for(let i=0;i<canvases.length;i++){status(`${isPdf?'PDF':'이미지'} ${i+1}/${canvases.length} · 오선 찾는 중…`);const r=await recognizeCanvas(canvases[i],file.name,i);anyStaff=anyStaff||r.staffDetected;if(r.staffDetected&&!r.ok){stopped(r.reason);status('⚠ '+r.reason,'warn');return;}if(r.ok){states.push(r.state);stats.push(r);}else if(options.strictStaff){const reason=(i+1)+'쪽에서 일반 오선 악보를 찾지 못했습니다. 계이름·하트 악보라면 OCR 방식을 선택해 주세요.';stopped(reason);status('⚠ '+reason,'warn');return;}}if(anyStaff&&states.length){if(states.length!==canvases.length){const reason='일부 페이지를 읽지 못해 전체 변환을 중단했습니다.';stopped(reason);status('⚠ '+reason,'warn');return;}const merged=W.mergeImportedStates(states,file.name);if(!merged)throw new Error('AI 인식 결과를 합치지 못했습니다.');W.resetActiveLibrary();W.loadState(merged);const notes=stats.reduce((a,v)=>a+v.noteCount,0),staves=stats.reduce((a,v)=>a+v.staves,0),avg=stats.reduce((a,v)=>a+v.avgConfidence,0)/stats.length;preview(W.summariseImportedState(merged),`AI OMR β · ${staves}줄 · ${merged.measures.length}마디 · 음표 ${notes}개 · 평균 신뢰도 ${Math.round(avg*100)}%`);status(`✓ AI 악보 초안 완료 · ${merged.measures.length}마디. 저장 전 원본과 계이름·리듬·쉼표·임시표를 대조해 주세요.`,'ok');return;}if(!options.strictStaff&&typeof legacyImport==='function'){status('오선보가 아니라 기존 계이름/OCR 방식으로 전환합니다…');return legacyImport(file);}throw new Error('악보 인식 방식을 선택하지 못했습니다.');}
+  try{const isPdf=/pdf$/i.test(file.type)||/\.pdf$/i.test(file.name||''),canvases=isPdf?await pdfScanCanvases(file):[await W.fileToCanvas(file,2200)],states=[],stats=[];let anyStaff=false;for(let i=0;i<canvases.length;i++){status(`${isPdf?'PDF':'이미지'} ${i+1}/${canvases.length} · 오선 찾는 중…`);const v=canvases[i].vectorScore;let r=await recognizeCanvas(canvases[i],file.name,i,v);
+      if(!r.ok&&v){
+        const state={...W.emptyState(),title:W.fileBaseName(file.name),pageOrientation:'landscape',timeN:v.timeN,timeD:v.timeD,keyLabel:v.keyLabel,measures:v.measures};
+        const quality=measureQa(state);
+        r={staffDetected:true,ok:true,state,staves:v.staves,noteCount:v.noteCount,restCount:v.restCount,avgConfidence:1,quality,segmentation:'embedded-glyph'};
+        W.dispatchEvent(new CustomEvent('ulmoa:omr-analysis',{detail:{...r,accepted:true,version:'702-vector',candidateDiagnostics:[],evidence:'embedded notation and printed paths'}}));
+      }
+      anyStaff=anyStaff||r.staffDetected;if(r.staffDetected&&!r.ok){stopped(r.reason);status('⚠ '+r.reason,'warn');return;}if(r.ok){states.push(r.state);stats.push(r);}else if(options.strictStaff){const reason=(i+1)+'쪽에서 일반 오선 악보를 찾지 못했습니다. 계이름·하트 악보라면 OCR 방식을 선택해 주세요.';stopped(reason);status('⚠ '+reason,'warn');return;}}if(anyStaff&&states.length){if(states.length!==canvases.length){const reason='일부 페이지를 읽지 못해 전체 변환을 중단했습니다.';stopped(reason);status('⚠ '+reason,'warn');return;}const merged=W.mergeImportedStates(states,file.name);if(!merged)throw new Error('AI 인식 결과를 합치지 못했습니다.');W.resetActiveLibrary();W.loadState(merged);const notes=stats.reduce((a,v)=>a+v.noteCount,0),staves=stats.reduce((a,v)=>a+v.staves,0),avg=stats.reduce((a,v)=>a+v.avgConfidence,0)/stats.length;preview(W.summariseImportedState(merged),`AI OMR β · ${staves}줄 · ${merged.measures.length}마디 · 음표 ${notes}개 · ${stats.some(v=>v.segmentation==='embedded-glyph')?'PDF 기호 직접 분석 포함':'평균 신뢰도 '+Math.round(avg*100)+'%'}`);status(`✓ AI 악보 초안 완료 · ${merged.measures.length}마디. 저장 전 원본과 계이름·리듬·쉼표·임시표를 대조해 주세요.`,'ok');return;}if(!options.strictStaff&&typeof legacyImport==='function'){status('오선보가 아니라 기존 계이름/OCR 방식으로 전환합니다…');return legacyImport(file);}throw new Error('악보 인식 방식을 선택하지 못했습니다.');}
   catch(err){console.error(err);const msg=err?.message||String(err);stopped(msg);status('분석 실패: '+msg,'warn');preview('');}
 }
 

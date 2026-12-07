@@ -3088,6 +3088,8 @@ const NOTE_INFO={
  '쉼':{c:'#f2f4f7',t:'#7a8492',rest:true}
 };
 const NOTE_OPTIONS=['도','도#','레♭','레','레#','미♭','미','파','파#','솔♭','솔','솔#','라♭','라','라#','시♭','시','높은도','높은레','높은미','높은파','높은솔','높은라','높은시','쉼'];
+// Extend editable registers without changing the existing color palette.
+for(const reg of ['낮은','높은'])for(const n of Object.keys(NOTE_INFO).filter(n=>n!=='쉼'))if(!NOTE_OPTIONS.includes(reg+n))NOTE_OPTIONS.push(reg+n);
 const STEP_KO={C:'도',D:'레',E:'미',F:'파',G:'솔',A:'라',B:'시'};
 const SEMI_KO=['도','도#','레','레#','미','파','파#','솔','솔#','라','라#','시'];
 const ROW_STYLE=[
@@ -3366,11 +3368,11 @@ function beatsPerRow(){return autoMeasuresPerRow()*state.timeN}
 function rowCountPerPage(){return 4}
 function measuresPerPage(){return autoMeasuresPerRow()*rowCountPerPage()}
 function isHighNote(note){return /^높은/.test(String(note||''))}
-function baseNoteOf(note){return String(note||'').replace(/^높은/,'')}
+function baseNoteOf(note){return String(note||'').replace(/^(높은|낮은)/,'')}
 function accidentalOf(note){const n=baseNoteOf(note);return n.includes('#')?'♯':n.includes('♭')?'♭':''}
 function plainNoteOf(note){return baseNoteOf(note).replace('#','').replace('♭','')}
-function noteDisplayName(note){const core=plainNoteOf(note),acc=accidentalOf(note);return (isHighNote(note)?'높은 ':'')+core+(acc?acc:'')}
-function noteLabel(note){return plainNoteOf(note)}
+function noteDisplayName(note){const core=plainNoteOf(note),acc=accidentalOf(note);return (isHighNote(note)?'높은 ':String(note).startsWith('낮은')?'낮은 ':'')+core+(acc?acc:'')}
+function noteLabel(note){return (String(note).startsWith('낮은')?'↓':'')+plainNoteOf(note)}
 function colorOf(note){const base=plainNoteOf(note);return (NOTE_INFO[base]||NOTE_INFO['도']).c}
 function textColorOf(note){const base=plainNoteOf(note);return (NOTE_INFO[base]||NOTE_INFO['도']).t}
 function heartTextColorOf(note){return isHighNote(note)?'#ffffff':textColorOf(note)}
@@ -3390,7 +3392,7 @@ function renderAll(){readMetaInputs();ensureIds();const libTitle=$('#libraryCurr
 function renderMeasureList(){const wrap=$('#measureList');wrap.innerHTML='';const target=measureBeats();state.measures.forEach((m,mi)=>{
  const sum=measureSum(m),card=document.createElement('div');card.className='measureCard'+(Math.abs(sum-target)>.001?' bad':'');
  card.innerHTML=`<div class="measureHead"><strong>${mi+1}마디</strong><span class="sum">${fmt(sum)} / ${target}박</span></div><div class="events"></div>`;
- const evs=card.querySelector('.events');m.forEach((e,ei)=>{const b=document.createElement('button');b.className='eventChip';b.style.background=e.note==='쉼'?'#f3f4f6':softColor(e.note);b.innerHTML=`${esc(noteDisplayName(e.note))} <em>${fmt(eventBeatsInMeter(e))}박${e.lyric?' · '+esc(e.lyric):''}</em>`;b.onclick=()=>openEditor(mi,ei);evs.appendChild(b)});
+ const evs=card.querySelector('.events');m.forEach((e,ei)=>{const b=document.createElement('button');b.className='eventChip';b.style.background=e.note==='쉼'?'#f3f4f6':softColor(e.note);b.innerHTML=`${esc(noteDisplayName(e.note))}${e.fermata?' 𝄐':''}${e.tieStop?' ↪':''}${e.slurStop?' ⌢':''} <em>${fmt(eventBeatsInMeter(e))}박${e.lyric?' · '+esc(e.lyric):''}</em>`;b.onclick=()=>openEditor(mi,ei);evs.appendChild(b)});
  const add=document.createElement('button');add.className='plus';add.textContent='＋ 음';add.onclick=()=>{state.measures[mi].push(ev('도',1/beatScale(),''));renderAll();openEditor(mi,state.measures[mi].length-1)};evs.appendChild(add);wrap.appendChild(card)
  })}
 function fmt(n){return Number.isInteger(n)?String(n):String(Math.round(n*100)/100)}
@@ -3463,6 +3465,8 @@ function heartSvg(slots,beatIndex){const q0=beatIndex*4,arr=slots.slice(q0,q0+4)
 
    const fillText=heartTextColorOf(s.event.note); let labelY; if(w<=25) labelY=31.8; else if(w<=50) labelY=36.6; else if(w<100) labelY=38.0; else labelY=39.2; const highClass=high?' highNoteText':'';
    if(acc)texts+=accidentalMarkSvg(acc,tx,w,fillText,highClass);
+   if(s.event.tieStop||s.event.slurStop)texts+=`<text x="${tx}" y="15" text-anchor="middle" font-size="13" fill="${fillText}">${s.event.tieStop?'↪':'⌢'}</text>`;
+   if(s.event.fermata)texts+=`<text x="${tx}" y="15" text-anchor="middle" font-size="13" fill="${fillText}">𝄐</text>`;
    texts+=`<text class="noteText${highClass}" x="${tx}" y="${labelY}" text-anchor="middle" dominant-baseline="middle" font-size="${fs}" font-weight="400" fill="${fillText}">${esc(label)}</text>`;
   }
 
@@ -4082,7 +4086,7 @@ async function runMainScoreImport(file){
  mainImportBusy=true;const input=$('#imageScoreFile'),mode=$('#scoreRecognitionMode'),restore=$('#restoreBeforeImport');input.disabled=true;mode.disabled=true;restore.hidden=true;showImportOriginal(file);updateOcrPreview('');
  try{if(mode.value==='text'){await importScoreFromFile(file)}else{
  importStatus('AI 악보 인식 모듈 준비 중…');
- if(typeof window.importScoreFromFileAI!=='function')await import('./omr-ai-v702.js?v=20261207-pickup-frame');
+ if(typeof window.importScoreFromFileAI!=='function')await import('./omr-ai-v702.js?v=20261208-vector-glyph');
  if(typeof window.importScoreFromFileAI!=='function')throw new Error('AI 인식 모듈을 준비하지 못했습니다.');
  await window.importScoreFromFileAI(file,{strictStaff:true});
  }}catch(err){importStatus('분석 실패: '+err.message,'warn');updateOcrPreview('')}

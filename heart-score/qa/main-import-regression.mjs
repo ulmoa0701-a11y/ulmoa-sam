@@ -7,7 +7,7 @@ const merge=host.match(/function mergeImportedStates\([^\n]+/)[0];
 const f=new Function('emptyState','fileBaseName',merge+';return mergeImportedStates')(()=>({timeN:4,timeD:4}),x=>x);
 const x={title:'Test',timeN:3,timeD:4,keyLabel:'G',pageOrientation:'landscape',measures:[[{note:'솔',dur:3}]]};
 assert.equal(f([x,x]).timeN,3);assert.equal(f([x,x]).keyLabel,'G');assert.equal(f([x,x]).measures.length,2);assert.equal(f([x,null]),null);assert.throws(()=>f([x,{...x,timeN:4}]),/박자표/);
-assert.match(host,/await import\('\.\/omr-ai-v702\.js\?v=20261207-pickup-frame'\)/);assert.match(host,/strictStaff:true/);assert.match(ai,/states.length!==canvases.length/);assert.match(host,/pdf.numPages>maxPages/);assert.match(ai,/\?null:buildCvHybrid/);
+assert.match(host,/await import\('\.\/omr-ai-v702\.js\?v=20261208-vector-glyph'\)/);assert.match(host,/strictStaff:true/);assert.match(ai,/states.length!==canvases.length/);assert.match(host,/pdf.numPages>maxPages/);assert.match(ai,/\?null:buildCvHybrid/);
 console.log('PASS: merge metadata, page omission rejection, mixed meter rejection, default AI route, PDF page limit, non-4/4 hybrid guard');
 
 // Empty visual measure recovery: only exact independent boundaries and ink.
@@ -77,3 +77,25 @@ assert.equal(wholeRecover(goodInk,{dur:4,hollow:true,stem:null})(wholeModel,whol
 assert.equal(wholeRecover(wrongInk,{dur:4,hollow:true,stem:null})(wholeModel,wholeModel,wholeHybrid,[wholeLine],[wholeStaff]),null);
 assert.equal(wholeRecover(goodInk,{dur:1,hollow:false})(wholeModel,wholeModel,wholeHybrid,[wholeLine],[wholeStaff]),null);
 console.log('PASS: whole-note pitch recovery requires printed ink at the same staff height');
+
+const {readMaestroPage}=await import('../omr-vector-maestro-v1.mjs');
+const OP=Object.fromEntries(['beginText','setFont','setTextMatrix','showText','endText','constructPath','moveTo','lineTo','save','restore','transform','moveText','setLeadingMoveText','curveTo'].map((k,i)=>[k,i+1]));
+const ops={fnArray:[],argsArray:[]};
+const put=(n,a)=>{ops.fnArray.push(OP[n]);ops.argsArray.push(a);};
+const glyph=(code,x,y)=>{put('beginText',[]);put('setFont',['music',1]);put('setTextMatrix',[40,0,0,40,x,y]);put('showText',[[{unicode:String.fromCodePoint(0xf000+code),width:319}]]);put('endText',[]);};
+const lineV=(x1,y1,x2,y2)=>put('constructPath',[[OP.moveTo,OP.lineTo],[x1,y1,x2,y2]]);
+for(let i=0;i<5;i++)lineV(0,100+i*10,500,100+i*10);
+lineV(250,100,250,140);lineV(500,100,500,140);
+glyph(0x26,10,110);glyph(0x23,35,140);glyph(0x33,48,130);glyph(0x34,48,110);
+glyph(0xce,90,120);glyph(0xce,145,120);glyph(0xcf,190,75);lineV(202.76,75,202.76,110);
+glyph(0xcf,280,105);lineV(292.76,105,292.76,140);
+glyph(0xcf,350,110);lineV(362.76,110,362.76,145);
+glyph(0xcf,420,125);lineV(432.76,125,432.76,160);
+const ev=(note,dur,lyric)=>({note,dur,lyric});
+const v=readMaestroPage(ops,OP,{music:'TEST+Maestro'},ev);
+assert.equal(v?.keyLabel,'G');assert.equal(v?.timeN,3);
+assert.deepEqual(v?.measures.map(m=>m.map(e=>[e.note,e.dur])),[[['쉼',1],['쉼',1],['낮은솔',1]],[['파#',1],['솔',1],['높은도',1]]]);
+assert.equal(readMaestroPage(ops,OP,{music:'OtherFont'},ev),null);
+const malformed={fnArray:ops.fnArray.slice(0,-1),argsArray:ops.argsArray.slice(0,-1)};
+assert.equal(readMaestroPage(malformed,OP,{music:'TEST+Maestro'},ev),null);
+console.log('PASS: embedded glyphs preserve 3/4, key signature, lower octave, rests; wrong font and missing stem rejected');
