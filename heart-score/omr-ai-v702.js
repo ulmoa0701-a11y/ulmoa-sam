@@ -371,6 +371,34 @@ function toStateVisual(lines,filename,gray,w,h,threshold,cvStaffs=[]){
   const base=typeof W.fileBaseName==='function'?W.fileBaseName(filename):String(filename||'').replace(/\.[^.]+$/,'');
   return{state:{...W.emptyState(),title:base||'가져온 악보',pageOrientation:'landscape',timeN,timeD,keyLabel,measures},refs,noteCount,avgConfidence:conf.length?conf.reduce((a,b)=>a+b,0)/conf.length:0,segmentation:'visual-fit',barGeometry:{perLine:plan.perLine,modalInternalBars:plan.modalInternalBars,support:plan.support,lines:plan.plans.length,measures:plan.measures},rawExactRatio:measures.length?rawExact/measures.length:0,correctionAvg:fitCount?correctionSum/fitCount:99,opticalDebug};
 }
+function recoverEmptyVisualMeasure(visual,model,beat,lines,staffs,gray,w,h){
+  const vm=visual.state.measures,mm=model.state.measures,bm=beat.state.measures;
+  if(!vm.some(m=>!m.length)||mm.length!==vm.length||bm.length!==vm.length)return null;
+  if(measureQa(model.state).exactRatio!==1||measureQa(beat.state).exactRatio!==1)return null;
+  const signature=ms=>JSON.stringify(ms.map(m=>m.map(e=>[e.note,e.dur])));
+  if(signature(mm)!==signature(bm)||model.noteCount!==visual.noteCount||beat.noteCount!==model.noteCount)return null;
+  if(model.state.timeN!==beat.state.timeN||model.state.timeD!==beat.state.timeD)return null;
+  let offset=0;
+  for(let i=0;i<lines.length;i++){
+    const staff=staffs[i],line=lines[i],n=visual.barGeometry?.perLine?.[i];
+    if(!staff||!n)return null;
+    const mus=musicalEvents(line.fragment);
+    const heads=scanConnectedHeads(staff).sort((a,b)=>a.x-b.x);
+    // Match only monophonic rows with exactly the same number of physical heads.
+    if(mus.some(v=>v.ir.kind!=='note')||heads.length!==mus.length)return null;
+    const rowMeasures=mm.slice(offset,offset+n);
+    if(rowMeasures.length!==n||rowMeasures.reduce((a,m)=>a+m.length,0)!==mus.length)return null;
+    const sp=staff.spacing,ink=[...visualBarCandidates(gray,w,h,line).filter(v=>v.side<=.12),...recoverFaintBarlines(gray,w,h,line.input.box)];
+    let j=0;
+    for(const m of rowMeasures.slice(0,-1)){
+      j+=m.length;
+      if(!heads[j-1]||!heads[j]||!ink.some(v=>v.x>heads[j-1].x+sp*.7&&v.x<heads[j].x-sp*.3))return null;
+    }
+    offset+=n;
+  }
+  if(offset!==mm.length)return null;
+  return {...model,segmentation:'model',barGeometry:visual.barGeometry,emptyVisualRecovered:true};
+}
 function candidateScore(b){const q=measureQa(b.state),m=b.state.measures.length,dp=Number(b.dpExactRatio)||0;return q.exactRatio*100+dp*18-q.over*14+Math.min(25,m)*.35+(b.avgConfidence||0)*5;}
 function measureQa(state){const target=Number(state.timeN)||4,scale=(Number(state.timeD)||4)/4,sums=(state.measures||[]).map(m=>m.reduce((a,e)=>a+(Number(e.dur)||0)*scale,0)),exact=sums.filter(v=>Math.abs(v-target)<.01).length,over=sums.filter(v=>v>target+.01).length;return{target,sums,exactRatio:sums.length?exact/sums.length:0,over};}
 function filterMainInputs(pre,pageWidth){const all=pre.inputs||[];if(!all.length)return[];const maxW=Math.max(...all.map(v=>v.box?.w||0));let main=all.filter(v=>(v.box?.w||0)>=Math.max(pageWidth*.48,maxW*.60));if(!main.length)main=all.filter(v=>(v.box?.w||0)>=maxW*.72);main.sort((a,b)=>(a.box?.y||0)-(b.box?.y||0)||(a.box?.x||0)-(b.box?.x||0));const seen=new Set(),out=[];for(const input of main){const sys=input.box?.system;if(seen.has(sys))continue;seen.add(sys);out.push(input);}return out;}
@@ -527,11 +555,11 @@ async function recognizeCanvas(canvas,filename,pageIndex){
     if(accepted.length)openTailEvidence.push({system:i,accepted});
   }
   const geometryLines=cvStaffs.length===lines.length?lines.map((line,i)=>({...line,input:{...line.input,box:{...line.input.box,x:cvStaffs[i].x0,w:cvStaffs[i].x1-cvStaffs[i].x0,y:cvStaffs[i].lines[0],padUp:0,lineSpacing:cvStaffs[i].spacing}}})):lines;
-  const barPlan=visualBarPlan(gray,canvas.width,canvas.height,geometryLines),modelBuilt=toStateModel(lines,filename),visualBuilt=toStateVisual(lines,filename,gray,canvas.width,canvas.height,threshold,cvStaffs),beatBuilt=toStateBeat(lines,filename),hybridBuilt=lines.some(l=>l.fragment.some(ir=>ir.kind==='attribute'&&ir.time?.num&&ir.time?.den&&(Number(ir.time.num)!==4||Number(ir.time.den)!==4)))?null:buildCvHybrid(canvas,filename,lines,barPlan),g=visualBuilt.barGeometry||{},geometryStrong=g.lines===lines.length&&g.modalInternalBars>=2&&g.support>=2&&g.measures>=lines.length*2,built=(hybridBuilt&&measureQa(hybridBuilt.state).exactRatio>=.95&&measureQa(hybridBuilt.state).over===0?hybridBuilt:null)||(geometryStrong?visualBuilt:[modelBuilt,visualBuilt,beatBuilt].sort((a,b)=>{
+  const barPlan=visualBarPlan(gray,canvas.width,canvas.height,geometryLines),modelBuilt=toStateModel(lines,filename),visualBuilt=toStateVisual(lines,filename,gray,canvas.width,canvas.height,threshold,cvStaffs),beatBuilt=toStateBeat(lines,filename),hybridBuilt=lines.some(l=>l.fragment.some(ir=>ir.kind==='attribute'&&ir.time?.num&&ir.time?.den&&(Number(ir.time.num)!==4||Number(ir.time.den)!==4)))?null:buildCvHybrid(canvas,filename,lines,barPlan),g=visualBuilt.barGeometry||{},geometryStrong=g.lines===lines.length&&g.modalInternalBars>=2&&g.support>=2&&g.measures>=lines.length*2,built=(hybridBuilt&&measureQa(hybridBuilt.state).exactRatio>=.95&&measureQa(hybridBuilt.state).over===0?hybridBuilt:null)||recoverEmptyVisualMeasure(visualBuilt,modelBuilt,beatBuilt,geometryLines,cvStaffs,gray,canvas.width,canvas.height)||(geometryStrong?visualBuilt:[modelBuilt,visualBuilt,beatBuilt].sort((a,b)=>{
     const rank=c=>candidateScore(c)-(c.segmentation==='visual-fit'&&c.state.measures.length<=lines.length*1.2?150:0);
     return rank(b)-rank(a);
   })[0]),q=measureQa(built.state),staves=lines.length,suspiciousShort=staves>=3&&built.state.measures.length<=4,enough=built.noteCount>=Math.max(6,staves*3)&&built.state.measures.length>=Math.max(2,Math.floor(staves*.8)),rhythmOk=built.segmentation==='cv-hybrid'?(q.over===0&&q.exactRatio>=.99):built.segmentation==='visual-fit'?(q.over===0&&q.exactRatio>=.99&&built.barGeometry?.support>=2&&((built.correctionAvg<=.20&&built.rawExactRatio>=.75)||(built.correctionAvg<=.12&&built.rawExactRatio>=.40&&built.barGeometry?.support>=3))):(q.over===0&&(q.exactRatio>=.9||(built.state.measures.length<=2&&q.exactRatio>=.5))),confOk=built.avgConfidence>=.45,shapeOk=!built.shapeEvidence||built.shapeEvidence.every(row=>row.every(e=>Number.isFinite(e.rhythm.dur)&&e.rhythm.dur>0));
-  W.dispatchEvent(new CustomEvent('ulmoa:omr-analysis',{detail:{version:'702',staves,threshold,boxes:lines.map(l=>l.input.box),state:built.state,noteCount:built.noteCount,restCount:built.restCount||0,barGeometry:built.barGeometry,quality:q,shapeEvidence:built.shapeEvidence,segmentation:built.segmentation,accepted:!suspiciousShort&&enough&&rhythmOk&&confOk&&shapeOk,
+  W.dispatchEvent(new CustomEvent('ulmoa:omr-analysis',{detail:{version:'702',staves,threshold,boxes:lines.map(l=>l.input.box),state:built.state,noteCount:built.noteCount,restCount:built.restCount||0,barGeometry:built.barGeometry,quality:q,shapeEvidence:built.shapeEvidence,segmentation:built.segmentation,emptyVisualRecovered:!!built.emptyVisualRecovered,accepted:!suspiciousShort&&enough&&rhythmOk&&confOk&&shapeOk,
     visualOpticalDebug:visualBuilt.opticalDebug,
     candidateDiagnostics:[modelBuilt,visualBuilt,beatBuilt,hybridBuilt].filter(Boolean).map(v=>({
       method:v.segmentation||'model',measures:v.state.measures.length,notes:v.noteCount,
