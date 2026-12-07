@@ -73,6 +73,12 @@ jobs:
                 if(document.querySelectorAll('.guide-image svg').length!==0)e.push('generic placeholder drawings remain');
                 if(new Set([...document.querySelectorAll('.sample-image img')].map(x=>x.getAttribute('src'))).size!==21)e.push('duplicate preview paths');
                 document.getElementById('resetFilters').click();
+                if(document.querySelectorAll('.sample-zoom').length!==21)e.push('zoom controls');
+                document.querySelector('.sample-zoom').click();
+                if(!document.getElementById('previewZoom').open||!document.getElementById('previewZoomImage').src.includes('/previews/'))e.push('real image zoom');
+                document.getElementById('previewZoomClose').click();
+                if(document.getElementById('previewZoom').open)e.push('zoom close');
+                document.getElementById('resetFilters').click();
                 let access=document.getElementById('accessFilter');access.value='teacher';access.dispatchEvent(new Event('change',{bubbles:true}));
                 if(!shown().some(x=>x.dataset.id==='indischool')||shown().some(x=>x.dataset.access!=='teacher'))e.push('teacher authorization filter');
                 document.getElementById('resetFilters').click();

@@ -15,7 +15,7 @@ const panel=document.getElementById('habomWorkbench');
 let status=null;
 function report(t){if(status)status.textContent=t}
 function save(url){if(!ids.has(url))return;const present=state.saved.includes(url);state.saved=present?state.saved.filter(x=>x!==url):[url,...state.saved];const ok=write();render();report(ok?(present?'즐겨찾기를 해제했어요.':'즐겨찾기에 저장했어요.'):'이 브라우저의 저장 제한으로 이번 화면에서만 유지돼요.')}
-function record(url){if(!ids.has(url))return;state.recent=[url,...state.recent.filter(x=>x!==url)].slice(0,8);write();render()}
+function record(url){if(!ids.has(url))return;state.recent=[url,...state.recent.filter(x=>x!==url)].slice(0,8);write();setTimeout(render,0)}
 function list(target,urls,empty){target.replaceChildren();if(!urls.length){target.append(element('p','wb-empty',empty));return}for(const url of urls){const e=ids.get(url);if(!e)continue;const item=element('div','wb-item');const a=element('a','wb-open');a.href=new URL(url,root).href;a.append(element('small','',e.group),element('strong','',e.title));const b=element('button','wb-star',state.saved.includes(url)?'★':'☆');b.type='button';b.setAttribute('aria-pressed',String(state.saved.includes(url)));b.setAttribute('aria-label',e.title+(state.saved.includes(url)?' 즐겨찾기 해제':' 즐겨찾기 추가'));b.addEventListener('click',()=>save(url));item.append(a,b);target.append(item)}}
 function render(){if(!panel)return;list(panel.querySelector('#wbSaved'),state.saved,'자주 쓰는 활동을 아래에서 골라 저장해 보세요.');list(panel.querySelector('#wbRecent'),state.recent,'아직 최근에 연 프로그램이 없어요. 활동을 열면 여기에 표시돼요.')}
 read();

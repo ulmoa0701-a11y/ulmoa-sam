@@ -64,6 +64,21 @@ for(const [label,width,height] of [
     const response=await page.request.get(origin+'/'+href);
     check(response.status()===200,label+': shortcut HTTP '+response.status()+' '+href);
   }
+  const wb=page.locator('#habomWorkbench');
+  check(await wb.locator('#wbChoose option').count()===52,label+': workbench activity registry');
+  await wb.locator('#wbChoose').selectOption('guitar-lab/?tab=song');
+  await wb.locator('#wbAdd').click();
+  check(await wb.locator('#wbSaved .wb-open').count()===1,label+': favorite saved');
+  await page.reload({waitUntil:'domcontentloaded'});
+  check(await page.locator('#wbSaved .wb-open').count()===1,label+': favorite persisted');
+  await page.locator('#wbSaved .wb-open').click();
+  await page.waitForURL('**/guitar-lab/?tab=song');
+  await page.goBack({waitUntil:'domcontentloaded'});
+  check(await page.locator('#wbRecent .wb-open').count()===1,label+': recent activity recorded');
+  await page.locator('#wbClear').click();
+  check(await page.locator('#wbRecent .wb-open').count()===0,label+': recent clearing');
+  await page.locator('#wbSaved .wb-star').click();
+  check(await page.locator('#wbSaved .wb-open').count()===0,label+': favorite removal');
   await page.locator('#toolSearch').fill('하트악보');
   await page.locator('#mainSearch button[type="submit"]').click();
   check((await page.locator('#resultCount').textContent()).trim()==='1개',
