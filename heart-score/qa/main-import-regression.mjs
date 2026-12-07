@@ -7,7 +7,7 @@ const merge=host.match(/function mergeImportedStates\([^\n]+/)[0];
 const f=new Function('emptyState','fileBaseName',merge+';return mergeImportedStates')(()=>({timeN:4,timeD:4}),x=>x);
 const x={title:'Test',timeN:3,timeD:4,keyLabel:'G',pageOrientation:'landscape',measures:[[{note:'솔',dur:3}]]};
 assert.equal(f([x,x]).timeN,3);assert.equal(f([x,x]).keyLabel,'G');assert.equal(f([x,x]).measures.length,2);assert.equal(f([x,null]),null);assert.throws(()=>f([x,{...x,timeN:4}]),/박자표/);
-assert.match(host,/await import\('\.\/omr-ai-v702\.js\?v=20261208-optical-pickup'\)/);assert.match(host,/strictStaff:true/);assert.match(ai,/states.length!==canvases.length/);assert.match(host,/pdf.numPages>maxPages/);assert.match(ai,/\?null:buildCvHybrid/);
+assert.match(host,/await import\('\.\/omr-ai-v702\.js\?v=20261208-photo-light'\)/);assert.match(host,/strictStaff:true/);assert.match(ai,/states.length!==canvases.length/);assert.match(host,/pdf.numPages>maxPages/);assert.match(ai,/\?null:buildCvHybrid/);
 console.log('PASS: merge metadata, page omission rejection, mixed meter rejection, default AI route, PDF page limit, non-4/4 hybrid guard');
 
 // Empty visual measure recovery: only exact independent boundaries and ink.
@@ -110,7 +110,7 @@ function staffImage(angle){
  return {width:w,height:h,data};
 }
 assert.equal(estimateStaffSkew(staffImage(0)),null);
-for(const a of [-3,2,5])assert.ok(Math.abs(estimateStaffSkew(staffImage(a))?.degrees-a)<.3);
+for(const a of [-10,-7,-3,2,5,7,10])assert.ok(Math.abs(estimateStaffSkew(staffImage(a))?.degrees-a)<.3);
 const filterCode=ai.slice(ai.indexOf('function filterMainInputs('),ai.indexOf('function choosePreprocess('));
 const filter=new Function(filterCode+';return filterMainInputs')();
 const input=(y,system=0)=>({box:{x:30,y,w:500,h:120,padUp:20,lineSpacing:10,system}});
@@ -135,3 +135,19 @@ assert.equal(guard([{x:75,side:0}])(padded,rawPickup,rows,staffs,null,250,200),t
 assert.equal(guard([{x:105,side:0}])(padded,rawPickup,rows,staffs,null,250,200),false);
 assert.equal(guard([{x:75,side:0}])({...padded,segmentation:'optical-pickup'},rawPickup,rows,staffs,null,250,200),false);
 console.log('PASS: printed pickup bar prevents false success from padded first measure');
+
+const {normalizePaperLighting}=await import('../omr-photo-geometry-v1.mjs');
+const uniform=staffImage(0);
+assert.equal(normalizePaperLighting(uniform),null);
+const shaded=staffImage(0);
+for(let y=0;y<shaded.height;y++)for(let x=0;x<shaded.width;x++){
+ const i=(y*shaded.width+x)*4,g=.57+.43*x/(shaded.width-1);
+ for(let c=0;c<3;c++)shaded.data[i+c]=Math.round(shaded.data[i+c]*g);
+}
+const correctedLight=normalizePaperLighting(shaded);
+assert.ok(correctedLight);
+assert.ok(correctedLight.data[4*(20*shaded.width+20)]>230);
+assert.equal(correctedLight.data[4*(90*shaded.width+300)],0);
+assert.match(ai,/photoBeatConflict=photo&&built.segmentation/);
+assert.match(ai,/accepted:!photoBeatConflict/);
+console.log('PASS: paper lighting correction preserves printed ink; photo rhythm conflicts fail closed');
