@@ -2810,14 +2810,18 @@ button,input,select,textarea{font:inherit} button{cursor:pointer}
   .score-page.orientation-landscape.lyric-normal .lyricSeg{font-size:13px!important}
   .score-page.orientation-landscape.lyric-large .lyricSeg{font-size:14.5px!important}
   .score-page.orientation-landscape.lyric-xlarge .lyricSeg{font-size:16px!important}
-}</style>
+}
+/* v6.85 — fit lyric glyphs within the existing colored segment. */
+.score-page .lyricSeg:not(.emptyFill){overflow:hidden!important;white-space:nowrap!important;align-items:center!important;justify-content:center!important}
+.score-page .lyricSeg .lyricTextFit{display:block;flex:0 0 auto;width:max-content;max-width:none;line-height:1!important;white-space:nowrap!important;letter-spacing:0!important;transform:none!important;font-family:inherit!important;font-weight:inherit!important;font-synthesis:inherit!important}
+</style>
 </head>
 <body>
 <div class="app">
   <aside class="sidebar">
     <div class="brand">
       <div><h1>💗 하트 색깔악보 만들기 <span class="betaBadge">BETA</span></h1><small>곡을 넣으면 A4 하트 색깔악보로 바꿔줘요 · 자동 변환 결과는 저장 전에 한 번 확인해 주세요</small></div>
-      <div class="vtag">v6.78 BETA · 샵·플랫 계이름 아래 배치</div>
+      <div class="vtag">v6.85 BETA · 가사 크기 자동 맞춤</div>
     </div>
     <div class="studioSummary"><span>✍️ 감자꽃 손글씨</span><span>💾 자동 저장</span><span>🖼 PNG · PDF</span></div>
     <div class="betaNotice"><strong>공개 BETA</strong><span>자동 변환·이미지 인식 결과는 저장 전 한 번 확인해 주세요.</span></div>
@@ -2961,7 +2965,7 @@ button,input,select,textarea{font:inherit} button{cursor:pointer}
     </div>
     <div class="displayCard">
       <div class="displayHead"><strong>가사</strong><label class="switchLine"><input id="showLyrics" type="checkbox" checked> 표시</label></div>
-      <select id="lyricSize"><option value="small">작게</option><option value="normal">보통</option><option value="large" selected>크게 · 추천</option><option value="xlarge">매우 크게</option></select>
+      <select id="lyricSize"><option value="small">작게</option><option value="normal">보통</option><option value="large" selected>크게 · 추천</option><option value="xlarge">매우 크게</option></select><small class="restHint">가사 칸에 맞춰 크게 표시하고, 긴 글자는 자동으로 줄여요.</small>
       <div class="microField"><label for="restLabelMode">회색 쉼 하트 안 글자</label><select id="restLabelMode"><option value="plain" selected>쉼! 글자 · 추천</option><option value="none">글자 없음</option><option value="bubble">쉬고! 말풍선</option></select><small class="restHint">회색 하트와 아래 회색 가사 칸은 항상 유지되고, 하트 안쪽 안내만 바뀌어요.</small></div>
     </div>
   </div>
@@ -3557,7 +3561,7 @@ function lyricHtml(slots,beatIndex){
    html+=`<div class="lyricSeg${lyric?'':' emptyFill'}${lyricFit}${dottedClass}${quarterClass}${halfClass}"
      data-note="${esc(s.event.note)}" data-onset="${s.onset?'1':'0'}"
      style="left:calc(${left}% + ${leftInset}px);width:calc(${width}% - ${leftInset+rightInset}px);--lyric-bg:${bg};--lyric-color:${tc};color:${tc}!important">
-     ${lyric}
+     ${lyric?`<span class="lyricTextFit">${lyric}</span>`:''}
    </div>`;
    q=j;
  }
@@ -3573,9 +3577,39 @@ function formatCredit(value,role){
  if(role==='작곡'&&/(민요|전래|선율|동요)$/.test(v))return v;
  return v+' '+role;
 }
+// Fit to actual box geometry, never viewport width. Preserve rhythmic subdivisions.
+function fitScoreLyrics(root=document.getElementById('pages')){
+ if(!root)return;
+ const jobs=[];
+ const ratio={small:.62,normal:.82,large:.94,xlarge:1.02};
+ root.querySelectorAll('.lyricTextFit').forEach(t=>{
+   const box=t.parentElement,page=box.closest('.score-page');
+   const cs=getComputedStyle(box),w=box.clientWidth-parseFloat(cs.paddingLeft||0)-parseFloat(cs.paddingRight||0),h=box.clientHeight-parseFloat(cs.paddingTop||0)-parseFloat(cs.paddingBottom||0);
+   if(w<=0||h<=0)return;
+   const preset=Object.keys(ratio).find(k=>page.classList.contains('lyric-'+k))||'large';
+   // Keep small margins even in sixteenth-note subdivisions.
+   const maxW=Math.max(.2,w-Math.min(5,w*.12)),maxH=Math.max(.2,h-Math.min(3,h*.08));
+   const size=Math.min(h*ratio[preset],maxH);
+   jobs.push({t,maxW,maxH,size});
+ });
+ for(const j of jobs)j.t.style.setProperty('font-size',j.size+'px','important');
+ const shrink=jobs.map(j=>{const r=j.t.getBoundingClientRect(),f=Math.min(1,j.maxW/Math.max(.01,r.width),j.maxH/Math.max(.01,r.height));return Math.max(.1,Math.floor(j.size*f*10)/10)});
+ jobs.forEach((j,i)=>j.t.style.setProperty('font-size',shrink[i]+'px','important'));
+ // A second measurement handles font rounding and variable glyph advances.
+ const final=jobs.map((j,i)=>{const r=j.t.getBoundingClientRect();return Math.max(.1,Math.floor(shrink[i]*Math.min(1,j.maxW/Math.max(.01,r.width),j.maxH/Math.max(.01,r.height))*10)/10)});
+ jobs.forEach((j,i)=>{if(final[i]<shrink[i])j.t.style.setProperty('font-size',final[i]+'px','important')});
+}
+let lyricFitFrame=0;
+function scheduleLyricFit(){cancelAnimationFrame(lyricFitFrame);lyricFitFrame=requestAnimationFrame(()=>fitScoreLyrics())}
+window.addEventListener('resize',scheduleLyricFit);
+window.addEventListener('beforeprint',()=>fitScoreLyrics());
+window.addEventListener('afterprint',scheduleLyricFit);
+if(typeof ResizeObserver!=='undefined'){const lyricResize=new ResizeObserver(scheduleLyricFit);lyricResize.observe(document.getElementById('pages'))}
+if(document.fonts){document.fonts.ready.then(scheduleLyricFit);document.fonts.addEventListener('loadingdone',scheduleLyricFit)}
 function renderPages(){const pages=$('#pages');pages.innerHTML='';const mpr=autoMeasuresPerRow(),mpp=mpr*4;const total=Math.max(1,Math.ceil(state.measures.length/mpp));let totalChrom=0;
  for(let p=0;p<total;p++){const page=document.createElement('section'),theme=resolvedTheme();const titleLen=[...(state.title||'')].filter(ch=>!/\s/.test(ch)).length,titleFit=titleLen>=9?' title-xlong':titleLen>=6?' title-long':'';page.className='score-page orientation-'+(state.pageOrientation||'portrait')+' theme-'+theme+' meter-'+state.timeN+'-'+state.timeD+(state.showLyrics?'':' no-lyrics')+' lyric-'+(state.lyricSize||'large')+' titlefont-gamja notefont-gamja lyricfont-gamja'+' titleweight-'+(state.titleFontWeight||'700')+' noteweight-'+(state.noteFontWeight||'400')+' lyricweight-'+(state.lyricFontWeight||'600')+' gap-tight'+titleFit;const start=p*mpp,chunk=state.measures.slice(start,start+mpp);let rows='',chrom=0;const usedRows=Math.max(1,Math.ceil(chunk.length/mpr));for(let r=0;r<usedRows;r++){const mm=chunk.slice(r*mpr,(r+1)*mpr);const rr=renderRow(mm,r,mpr);rows+=rr.html;chrom+=rr.chrom}totalChrom+=chrom;
  const authorMeta=formatCredit(state.author,'작사'),composerMeta=formatCredit(state.composer,'작곡');const meta=`${state.timeN}/${state.timeD}${state.keyLabel?' · '+esc(state.keyLabel):''}${authorMeta?' · '+esc(authorMeta):''}${composerMeta?' · '+esc(composerMeta):''}`;page.innerHTML=`<div class="scoreHeader"><div class="scoreLogo stampLogo"><img class="scoreLogoImg" src="${ULMOA_STAMP_LOGO}" alt="울모아쌤 색깔악보 도장"></div><div class="titleBlock"><div class="scoreBrand">울모아 컬러뮤직 <span class="tinyHeart">♥</span></div><h1 class="scoreTitle">${esc(state.title)}</h1></div><div class="scoreMeta">${meta}</div></div>${chrom?`<div class="chromaticWarn">임시표 음 ${chrom}개 포함</div>`:''}<div class="scoreRows${usedRows<4?' short-score':''}">${rows}</div>`;pages.appendChild(page)}
+ fitScoreLyrics(pages);
  $('#pageInfo').textContent=`${total}페이지 · ${state.measures.length}마디 · ${state.pageOrientation==='landscape'?'가로':'세로'}`;autoSaveLocal();}
 function loadState(s){state=cloneState(s);if(state.typographyVersion!=='v653'){state.noteFontWeight='400';state.lyricFontWeight='400';state.typographyVersion='v653';}if(!state.restVisualVersion){state.restLabelMode='plain';state.restVisualVersion='v644';}if(!state.lyricWeightVersion){state.lyricFontWeight='400';state.lyricWeightVersion='v652';}if(state.composer===undefined)state.composer='';if(state.keyLabel===undefined)state.keyLabel='';if(!state.theme)state.theme='auto';if(state.showNotes===undefined)state.showNotes=true;if(state.showLyrics===undefined)state.showLyrics=true;if(!state.noteSize)state.noteSize='large';if(!state.lyricSize)state.lyricSize='large';state.titleFontStyle='gamja';state.noteFontStyle='gamja';state.lyricFontStyle='gamja';if(!state.titleFontWeight)state.titleFontWeight='700';if(!state.noteFontWeight)state.noteFontWeight='400';if(!state.lyricFontWeight)state.lyricFontWeight='600';if(!state.restLabelMode)state.restLabelMode='plain';if(!state.pageOrientation)state.pageOrientation='portrait';ensureIds();syncMetaInputs();closeEditor();renderAll()}
 function addMeasure(){state.measures.push([]);renderAll()}
@@ -3941,6 +3975,7 @@ function installExportNoteOverlays(page){
 }
 async function capturePage(page,scale=2){
   await waitExportFonts();
+  fitScoreLyrics(page);
   const restore=installExportNoteOverlays(page);
   try{
     await new Promise(r=>requestAnimationFrame(r));
