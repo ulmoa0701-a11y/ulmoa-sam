@@ -415,7 +415,8 @@ function hasLostMeasureConsensus(built,model,beat){
 // Recover missing geometry measures only with exact decoder agreement and
 // corroborating physical boundaries. Use per-row counts, not a global mode.
 function recoverLostVisualMeasures(visual,model,beat,lines,staffs,gray,w,h){
-  const empty=visual.state.measures.some(m=>!m.length)&&visual.state.measures.length===model.state.measures.length&&
+  const oversegmented=visual.state.measures.length>model.state.measures.length&&visual.state.measures.some(m=>!m.length);
+  const empty=visual.state.measures.some(m=>!m.length)&&(visual.state.measures.length===model.state.measures.length||oversegmented)&&
     model.state.measures.length===beat.state.measures.length&&visual.noteCount===model.noteCount&&model.noteCount===beat.noteCount&&
     model.state.timeN===beat.state.timeN&&model.state.timeD===beat.state.timeD&&
     measureQa(model.state).exactRatio===1&&measureQa(beat.state).exactRatio===1&&
@@ -450,6 +451,12 @@ function recoverLostVisualMeasures(visual,model,beat,lines,staffs,gray,w,h){
       const found=ink.filter(v=>v.x>x0+sp*.7&&v.x<x1-sp*.3);
       if(!found.length)return null;
       proof.push(found.sort((a,b)=>Math.abs(a.x-(x0+x1)/2)-Math.abs(b.x-(x0+x1)/2))[0].x);
+    }
+    if(oversegmented){
+      // All additional vertical marks must coincide with a note stem, or
+      // lie outside the musical interior. A real unexplained bar is fatal.
+      const extras=visualBarCandidates(gray,w,h,line).filter(v=>v.side<=.12&&v.x>heads[0].x&&v.x<heads.at(-1).x);
+      if(extras.some(v=>!proof.some(x=>Math.abs(x-v.x)<sp*.45)&&!heads.some(h=>Math.abs(h.x-v.x)<sp*.85)))return null;
     }
     perLine.push(count);boundaryProof.push(proof);offset+=count;
   }

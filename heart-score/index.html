@@ -3018,6 +3018,14 @@ button,input,select,textarea{font:inherit} button{cursor:pointer}
 
     <div class="section" id="measureEditSection">
       <h2>마디 편집</h2>
+      <div class="actions" style="margin-bottom:8px"><button type="button" id="openLyricGrid" class="btn small">가사 한눈에 수정</button></div>
+      <div id="lyricGridPanel" hidden style="padding:10px;border:1px solid #e7dce4;border-radius:12px;margin-bottom:10px">
+        <strong>가사 편집 · 음표별로 입력</strong>
+        <p style="font-size:12px;line-height:1.5;margin:6px 0">빈칸은 가사 없이 유지됩니다. 쉼표는 제외하고, 기존 음표와 박자는 바꾸지 않습니다.</p>
+        <div id="lyricGridRows" style="display:grid;gap:8px;max-height:340px;overflow:auto"></div>
+        <div id="lyricGridStatus" class="status" role="status"></div>
+        <div class="actions"><button type="button" id="applyLyricGrid" class="btn primary small">가사 적용</button><button type="button" id="cancelLyricGrid" class="btn small">취소</button></div>
+      </div>
       <div id="measureList" class="measureList"></div>
       <div class="actions" style="margin-top:8px"><button id="addMeasure" class="btn small">＋ 마디 추가</button><button id="removeMeasure" class="btn small danger">마지막 마디 삭제</button></div>
       <div id="eventEditor" class="editor">
@@ -3395,6 +3403,34 @@ function renderMeasureList(){const wrap=$('#measureList');wrap.innerHTML='';cons
  const evs=card.querySelector('.events');m.forEach((e,ei)=>{const b=document.createElement('button');b.className='eventChip';b.style.background=e.note==='쉼'?'#f3f4f6':softColor(e.note);b.innerHTML=`${esc(noteDisplayName(e.note))}${e.fermata?' 𝄐':''}${e.tieStop?' ↪':''}${e.slurStop?' ⌢':''} <em>${fmt(eventBeatsInMeter(e))}박${e.lyric?' · '+esc(e.lyric):''}</em>`;b.onclick=()=>openEditor(mi,ei);evs.appendChild(b)});
  const add=document.createElement('button');add.className='plus';add.textContent='＋ 음';add.onclick=()=>{state.measures[mi].push(ev('도',1/beatScale(),''));renderAll();openEditor(mi,state.measures[mi].length-1)};evs.appendChild(add);wrap.appendChild(card)
  })}
+let lyricGridSnapshot=null;
+function openLyricGrid(){
+ const panel=$('#lyricGridPanel'),wrap=$('#lyricGridRows');wrap.replaceChildren();
+ lyricGridSnapshot=JSON.stringify(state.measures.map(m=>m.map(e=>[e.id,e.note,e.dur,e.lyric||''])));
+ let count=0;
+ state.measures.forEach((m,mi)=>{
+  const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px;border-radius:8px;background:#faf7f9';
+  const heading=document.createElement('strong');heading.textContent=(mi+1)+'마디';heading.style.cssText='min-width:55px;font-size:12px';row.appendChild(heading);
+  m.forEach((e,ei)=>{
+   if(e.note==='쉼')return;count++;
+   const label=document.createElement('label');label.style.cssText='display:grid;gap:3px;width:56px;text-align:center;font-size:12px;color:#344054';
+   const name=document.createElement('span');name.textContent=noteDisplayName(e.note);
+   const input=document.createElement('input');input.type='text';input.value=e.lyric||'';input.dataset.eventId=e.id;input.setAttribute('aria-label',(mi+1)+'마디 '+(ei+1)+'번째 음 가사');input.style.cssText='width:100%;min-width:0;text-align:center;padding:6px 2px;border:1px solid #ddd;border-radius:7px;font-size:16px;box-sizing:border-box';label.append(name,input);row.appendChild(label);
+  });wrap.appendChild(row);
+ });
+ $('#lyricGridStatus').textContent=count+'개 음표의 가사를 수정할 수 있어요.';panel.hidden=false;
+}
+function closeLyricGrid(){$('#lyricGridPanel').hidden=true;lyricGridSnapshot=null;}
+function applyLyricGrid(){
+ const snapshot=JSON.stringify(state.measures.map(m=>m.map(e=>[e.id,e.note,e.dur,e.lyric||''])));
+ if(snapshot!==lyricGridSnapshot){$('#lyricGridStatus').textContent='악보가 변경되었습니다. 취소 후 가사 편집을 다시 열어 주세요.';return;}
+ const entries=new Map([...$('#lyricGridRows').querySelectorAll('input[data-event-id]')].map(input=>[input.dataset.eventId,input.value.trim()]));
+ for(const m of state.measures)for(const e of m)if(e.note!=='쉼'&&entries.has(e.id))e.lyric=entries.get(e.id);
+ closeLyricGrid();renderAll();
+}
+$('#openLyricGrid').addEventListener('click',openLyricGrid);
+$('#applyLyricGrid').addEventListener('click',applyLyricGrid);
+$('#cancelLyricGrid').addEventListener('click',closeLyricGrid);
 function fmt(n){return Number.isInteger(n)?String(n):String(Math.round(n*100)/100)}
 function openEditor(mi,ei){editRef={mi,ei};const e=state.measures[mi][ei];$('#editorTitle').textContent=`${mi+1}마디 · ${ei+1}번째 음 수정`;$('#editNote').value=e.note;$('#editDur').value=String(e.dur);$('#editLyric').value=e.lyric||'';$('#eventEditor').classList.add('on');$('#eventEditor').scrollIntoView({behavior:'smooth',block:'nearest'})}
 function closeEditor(){editRef=null;$('#eventEditor').classList.remove('on')}
@@ -4097,7 +4133,7 @@ async function runMainScoreImport(file){
  mainImportBusy=true;const input=$('#imageScoreFile'),mode=$('#scoreRecognitionMode'),restore=$('#restoreBeforeImport');input.disabled=true;mode.disabled=true;restore.hidden=true;showImportOriginal(file);updateOcrPreview('');
  try{if(mode.value==='text'){await importScoreFromFile(file)}else{
  importStatus('AI 악보 인식 모듈 준비 중…');
- if(typeof window.importScoreFromFileAI!=='function')await import('./omr-ai-v702.js?v=20261208-korean-staff');
+ if(typeof window.importScoreFromFileAI!=='function')await import('./omr-ai-v702.js?v=20261208-lyric-grid');
  if(typeof window.importScoreFromFileAI!=='function')throw new Error('AI 인식 모듈을 준비하지 못했습니다.');
  await window.importScoreFromFileAI(file,{strictStaff:true});
  }}catch(err){importStatus('분석 실패: '+err.message,'warn');updateOcrPreview('')}
