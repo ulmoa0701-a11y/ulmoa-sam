@@ -3876,10 +3876,21 @@ function parseStaffScoreCanvas(canvas,filename=''){
 function omrOcrWords(data){return(data&&data.words?data.words:[]).map(w=>{const b=w.bbox||{},t=cleanOcrWord(w.text||'');return{text:t,conf:Number(w.confidence||w.conf||0),x0:b.x0||0,x1:b.x1||0,y0:b.y0||0,y1:b.y1||0,cx:((b.x0||0)+(b.x1||0))/2,cy:((b.y0||0)+(b.y1||0))/2}}).filter(v=>v.text)}
 function attachOcrToOmr(omr,data,filename=''){
  if(!omr||!data)return omr;const title=extractTitleFromOcr(data,filename);if(title)omr.state.title=title;
- const words=omrOcrWords(data).filter(w=>w.conf>=18&&isHangulWord(w.text)&&!/^(작사|작곡|리코더|로저스|도레미송|울모아|색깔악보)$/.test(w.text)&&!normalizeNoteToken(w.text));
- for(let si=0;si<omr.systems.length;si++){const sys=omr.systems[si],st=sys.staff,sp=st.spacing,next=omr.systems[si+1]?.staff,yLow=st.lines[4]+sp*.35,yHigh=Math.min(next?next.lines[0]-sp*.8:st.lines[4]+sp*5.8,st.lines[4]+sp*5.8);const row=words.filter(w=>w.cy>yLow&&w.cy<yHigh&&w.cx>st.x0&&w.cx<st.x1).sort((a,b)=>a.cx-b.cx),virtual=[];
-  for(const w of row){const chars=[...w.text].filter(ch=>/[가-힣]/.test(ch));if(chars.length>1&&w.x1-w.x0>sp*1.15)chars.forEach((ch,i)=>virtual.push({text:ch,cx:w.x0+(i+.5)*(w.x1-w.x0)/chars.length}));else virtual.push({text:w.text,cx:w.cx})}
-  const used=new Set();for(const v of virtual){let best=null,bd=1e9;for(const ref of sys.events){if(used.has(ref))continue;const d=Math.abs(ref.x-v.cx);if(d<bd){best=ref;bd=d}}if(best&&bd<sp*2.3){best.event.lyric=v.text;used.add(best)}}
+ const words=omrOcrWords(data).filter(w=>w.conf>=60&&isHangulWord(w.text)&&!/^(작사|작곡|리코더|울모아|색깔악보)$/.test(w.text));
+ for(let si=0;si<omr.systems.length;si++){
+  const sys=omr.systems[si],st=sys.staff,sp=st.spacing,next=omr.systems[si+1]?.staff,yLow=st.lines[4]+sp*.6,yHigh=Math.min(next?next.lines[0]-sp*.8:st.lines[4]+sp*5.8,st.lines[4]+sp*5.8);
+  const refs=sys.events.filter(r=>r.event.note!=='쉼').sort((a,b)=>a.x-b.x);
+  const candidates=words.filter(w=>w.cy>yLow&&w.cy<yHigh&&w.cx>st.x0&&w.cx<st.x1&&w.y1-w.y0<=sp*2.8).sort((a,b)=>a.cy-b.cy);
+  const rows=[];
+  for(const w of candidates){let row=rows.find(r=>Math.abs(r.cy-w.cy)<sp*.65);if(!row){row={cy:w.cy,words:[]};rows.push(row);}row.words.push(w);}
+  // Only the first verse fits the existing one-lyric-per-note editor.
+  // Keep distinct lyric lines separate, and never exclude ordinary Korean syllables.
+  const row=rows.find(r=>r.words.reduce((n,w)=>n+[...w.text].filter(ch=>/[가-힣]/.test(ch)).length,0)>=Math.max(3,refs.length*.45));
+  if(!row)continue;
+  const virtual=[];
+  for(const w of row.words.sort((a,b)=>a.cx-b.cx)){const chars=[...w.text].filter(ch=>/[가-힣]/.test(ch));if(chars.length>1&&w.x1-w.x0>sp*1.15)chars.forEach((ch,i)=>virtual.push({text:ch,cx:w.x0+(i+.5)*(w.x1-w.x0)/chars.length}));else if(chars.length===1)virtual.push({text:chars[0],cx:w.cx});}
+  const used=new Set();let last=-1;
+  for(const v of virtual){let best=-1,bd=Infinity;for(let i=last+1;i<refs.length;i++){const r=refs[i];if(used.has(i))continue;const d=Math.abs(r.x-v.cx);if(d<bd){best=i;bd=d}}if(best>=0&&bd<sp*2.0){refs[best].event.lyric=v.text;used.add(best);last=best;}}
  }
  return omr;
 }
@@ -4086,7 +4097,7 @@ async function runMainScoreImport(file){
  mainImportBusy=true;const input=$('#imageScoreFile'),mode=$('#scoreRecognitionMode'),restore=$('#restoreBeforeImport');input.disabled=true;mode.disabled=true;restore.hidden=true;showImportOriginal(file);updateOcrPreview('');
  try{if(mode.value==='text'){await importScoreFromFile(file)}else{
  importStatus('AI 악보 인식 모듈 준비 중…');
- if(typeof window.importScoreFromFileAI!=='function')await import('./omr-ai-v702.js?v=20261208-vector-glyph');
+ if(typeof window.importScoreFromFileAI!=='function')await import('./omr-ai-v702.js?v=20261208-photo-lyrics');
  if(typeof window.importScoreFromFileAI!=='function')throw new Error('AI 인식 모듈을 준비하지 못했습니다.');
  await window.importScoreFromFileAI(file,{strictStaff:true});
  }}catch(err){importStatus('분석 실패: '+err.message,'warn');updateOcrPreview('')}

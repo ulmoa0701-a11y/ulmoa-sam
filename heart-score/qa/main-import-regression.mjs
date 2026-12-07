@@ -7,7 +7,7 @@ const merge=host.match(/function mergeImportedStates\([^\n]+/)[0];
 const f=new Function('emptyState','fileBaseName',merge+';return mergeImportedStates')(()=>({timeN:4,timeD:4}),x=>x);
 const x={title:'Test',timeN:3,timeD:4,keyLabel:'G',pageOrientation:'landscape',measures:[[{note:'솔',dur:3}]]};
 assert.equal(f([x,x]).timeN,3);assert.equal(f([x,x]).keyLabel,'G');assert.equal(f([x,x]).measures.length,2);assert.equal(f([x,null]),null);assert.throws(()=>f([x,{...x,timeN:4}]),/박자표/);
-assert.match(host,/await import\('\.\/omr-ai-v702\.js\?v=20261208-vector-glyph'\)/);assert.match(host,/strictStaff:true/);assert.match(ai,/states.length!==canvases.length/);assert.match(host,/pdf.numPages>maxPages/);assert.match(ai,/\?null:buildCvHybrid/);
+assert.match(host,/await import\('\.\/omr-ai-v702\.js\?v=20261208-photo-lyrics'\)/);assert.match(host,/strictStaff:true/);assert.match(ai,/states.length!==canvases.length/);assert.match(host,/pdf.numPages>maxPages/);assert.match(ai,/\?null:buildCvHybrid/);
 console.log('PASS: merge metadata, page omission rejection, mixed meter rejection, default AI route, PDF page limit, non-4/4 hybrid guard');
 
 // Empty visual measure recovery: only exact independent boundaries and ink.
@@ -99,3 +99,28 @@ assert.equal(readMaestroPage(ops,OP,{music:'OtherFont'},ev),null);
 const malformed={fnArray:ops.fnArray.slice(0,-1),argsArray:ops.argsArray.slice(0,-1)};
 assert.equal(readMaestroPage(malformed,OP,{music:'TEST+Maestro'},ev),null);
 console.log('PASS: embedded glyphs preserve 3/4, key signature, lower octave, rests; wrong font and missing stem rejected');
+
+const {estimateStaffSkew}=await import('../omr-photo-geometry-v1.mjs');
+function staffImage(angle){
+ const w=600,h=480,data=new Uint8ClampedArray(w*h*4).fill(255),slope=Math.tan(angle*Math.PI/180);
+ for(const start of [90,250])for(let k=0;k<5;k++)for(let x=45;x<555;x++){
+  const y=Math.round(start+k*12+(x-300)*slope);
+  for(let dy=0;dy<2;dy++){const i=((y+dy)*w+x)*4;data[i]=data[i+1]=data[i+2]=0;}
+ }
+ return {width:w,height:h,data};
+}
+assert.equal(estimateStaffSkew(staffImage(0)),null);
+for(const a of [-3,2,5])assert.ok(Math.abs(estimateStaffSkew(staffImage(a))?.degrees-a)<.3);
+const filterCode=ai.slice(ai.indexOf('function filterMainInputs('),ai.indexOf('function choosePreprocess('));
+const filter=new Function(filterCode+';return filterMainInputs')();
+const input=(y,system=0)=>({box:{x:30,y,w:500,h:120,padUp:20,lineSpacing:10,system}});
+assert.equal(filter({inputs:[input(0),input(140)]},600).length,2);
+assert.equal(filter({inputs:[input(0),input(65)]},600).length,1);
+console.log('PASS: tilt correction and widely separated staff rows; close stacked voices remain excluded');
+const lyricCode=host.slice(host.indexOf('function attachOcrToOmr('),host.indexOf('async function importScoreFromFile('));
+const attach=new Function('extractTitleFromOcr','omrOcrWords','isHangulWord',lyricCode+';return attachOcrToOmr')(()=>'',d=>d.words,s=>/[가-힣]/.test(s));
+const evs=Array.from({length:4},(_,i)=>({x:50+i*30,event:{note:'도',lyric:''}}));
+const lyricWord=(text,x,cy)=>({text,conf:98,cx:x,cy,x0:x-5,x1:x+5,y0:cy-5,y1:cy+5});
+attach({state:{},systems:[{staff:{spacing:10,x0:0,x1:200,lines:[0,10,20,30,40]},events:evs}]},{words:[...['도','미','라','도'].map((t,i)=>lyricWord(t,50+i*30,58)),...['가','나','다','라'].map((t,i)=>lyricWord(t,50+i*30,75))]},'');
+assert.deepEqual(evs.map(e=>e.event.lyric),['도','미','라','도']);
+console.log('PASS: Korean note-like syllables are retained; separate verses are not merged');
