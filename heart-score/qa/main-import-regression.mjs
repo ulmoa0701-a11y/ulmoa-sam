@@ -7,7 +7,7 @@ const merge=host.match(/function mergeImportedStates\([^\n]+/)[0];
 const f=new Function('emptyState','fileBaseName',merge+';return mergeImportedStates')(()=>({timeN:4,timeD:4}),x=>x);
 const x={title:'Test',timeN:3,timeD:4,keyLabel:'G',pageOrientation:'landscape',measures:[[{note:'솔',dur:3}]]};
 assert.equal(f([x,x]).timeN,3);assert.equal(f([x,x]).keyLabel,'G');assert.equal(f([x,x]).measures.length,2);assert.equal(f([x,null]),null);assert.throws(()=>f([x,{...x,timeN:4}]),/박자표/);
-assert.match(host,/await import\('\.\/omr-ai-v702\.js\?v=20261208-photo-light'\)/);assert.match(host,/strictStaff:true/);assert.match(ai,/states.length!==canvases.length/);assert.match(host,/pdf.numPages>maxPages/);assert.match(ai,/\?null:buildCvHybrid/);
+assert.match(host,/await import\('\.\/omr-ai-v702\.js\?v=20261208-korean-staff'\)/);assert.match(host,/strictStaff:true/);assert.match(ai,/states.length!==canvases.length/);assert.match(host,/pdf.numPages>maxPages/);assert.match(ai,/\?null:buildCvHybrid/);
 console.log('PASS: merge metadata, page omission rejection, mixed meter rejection, default AI route, PDF page limit, non-4/4 hybrid guard');
 
 // Empty visual measure recovery: only exact independent boundaries and ink.
@@ -151,3 +151,16 @@ assert.equal(correctedLight.data[4*(90*shaded.width+300)],0);
 assert.match(ai,/photoBeatConflict=photo&&built.segmentation/);
 assert.match(ai,/accepted:!photoBeatConflict/);
 console.log('PASS: paper lighting correction preserves printed ink; photo rhythm conflicts fail closed');
+
+const shadowCode=ai.slice(ai.indexOf('function shadowRetryAgrees('),ai.indexOf('async function aiImport('));
+const shadowAgree=new Function(shadowCode+';return shadowRetryAgrees')();
+const ss={timeN:4,timeD:4,keyLabel:'C',measures:[[{note:'C',dur:1},{note:'D',dur:1},{note:'E',dur:2}]]};
+const sr={ok:true,staves:3,noteCount:3,state:ss,quality:{exactRatio:1}};
+assert.equal(shadowAgree(sr,sr,sr),true);
+assert.equal(shadowAgree(sr,{...sr,noteCount:2},sr),false);
+assert.equal(shadowAgree(sr,{...sr,staves:2},sr),false);
+assert.equal(shadowAgree(sr,{...sr,state:{...ss,measures:[[{note:'D',dur:1},{note:'C',dur:1},{note:'E',dur:2}]]}},sr),false);
+assert.equal(shadowAgree(sr,{...sr,quality:{exactRatio:.9}},sr),false);
+assert.match(ai,/packedRows.length!==3/);
+assert.match(ai,/large-plain-staff/);
+console.log('PASS: shadow retry requires two exact musical signatures, equal staff and note counts; disputed lyric cells remain blank');
