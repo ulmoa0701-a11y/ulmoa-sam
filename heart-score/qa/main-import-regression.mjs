@@ -7,7 +7,7 @@ const merge=host.match(/function mergeImportedStates\([^\n]+/)[0];
 const f=new Function('emptyState','fileBaseName',merge+';return mergeImportedStates')(()=>({timeN:4,timeD:4}),x=>x);
 const x={title:'Test',timeN:3,timeD:4,keyLabel:'G',pageOrientation:'landscape',measures:[[{note:'솔',dur:3}]]};
 assert.equal(f([x,x]).timeN,3);assert.equal(f([x,x]).keyLabel,'G');assert.equal(f([x,x]).measures.length,2);assert.equal(f([x,null]),null);assert.throws(()=>f([x,{...x,timeN:4}]),/박자표/);
-assert.match(host,/await import\('\.\/omr-ai-v702\.js\?v=20261208-photo-lyrics'\)/);assert.match(host,/strictStaff:true/);assert.match(ai,/states.length!==canvases.length/);assert.match(host,/pdf.numPages>maxPages/);assert.match(ai,/\?null:buildCvHybrid/);
+assert.match(host,/await import\('\.\/omr-ai-v702\.js\?v=20261208-optical-pickup'\)/);assert.match(host,/strictStaff:true/);assert.match(ai,/states.length!==canvases.length/);assert.match(host,/pdf.numPages>maxPages/);assert.match(ai,/\?null:buildCvHybrid/);
 console.log('PASS: merge metadata, page omission rejection, mixed meter rejection, default AI route, PDF page limit, non-4/4 hybrid guard');
 
 // Empty visual measure recovery: only exact independent boundaries and ink.
@@ -124,3 +124,14 @@ const lyricWord=(text,x,cy)=>({text,conf:98,cx:x,cy,x0:x-5,x1:x+5,y0:cy-5,y1:cy+
 attach({state:{},systems:[{staff:{spacing:10,x0:0,x1:200,lines:[0,10,20,30,40]},events:evs}]},{words:[...['도','미','라','도'].map((t,i)=>lyricWord(t,50+i*30,58)),...['가','나','다','라'].map((t,i)=>lyricWord(t,50+i*30,75))]},'');
 assert.deepEqual(evs.map(e=>e.event.lyric),['도','미','라','도']);
 console.log('PASS: Korean note-like syllables are retained; separate verses are not merged');
+
+const paddedCode=ai.slice(ai.indexOf('function hasPaddedPickup('),ai.indexOf('function candidateScore('));
+const mkQa=s=>({target:3,sums:s.measures.map(m=>m.reduce((a,e)=>a+e.dur,0)),exactRatio:s.measures.filter(m=>m.reduce((a,e)=>a+e.dur,0)===3).length/s.measures.length});
+const rawPickup={noteCount:4,state:{measures:[[{note:'D',dur:1}],[{note:'G',dur:3}],[{note:'B',dur:3}],[{note:'A',dur:3}]]}};
+const padded={noteCount:4,segmentation:'visual-fit',state:{measures:[[{note:'D',dur:3}],[{note:'G',dur:1},{note:'B',dur:2}],[{note:'A',dur:3}]]}};
+const rows=[{fragment:[1,2,3,4]}],staffs=[{spacing:10,heads:[{x:50},{x:100},{x:160},{x:220}]}];
+const guard=bars=>new Function('measureQa','musicalEvents','scanConnectedHeads','visualBarCandidates',paddedCode+';return hasPaddedPickup')(mkQa,x=>x,s=>s.heads,()=>bars);
+assert.equal(guard([{x:75,side:0}])(padded,rawPickup,rows,staffs,null,250,200),true);
+assert.equal(guard([{x:105,side:0}])(padded,rawPickup,rows,staffs,null,250,200),false);
+assert.equal(guard([{x:75,side:0}])({...padded,segmentation:'optical-pickup'},rawPickup,rows,staffs,null,250,200),false);
+console.log('PASS: printed pickup bar prevents false success from padded first measure');

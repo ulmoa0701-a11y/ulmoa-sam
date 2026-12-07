@@ -534,6 +534,129 @@ function recoverWholeNotePitch(model,beat,hybrid,lines,staffs){
   }
   return mi>=differences?{...model,segmentation:'model',wholePitchRecovered:true}:null;
 }
+// Preserve an independently supported printed pickup. Require every note,
+// duration and internal boundary to have source-pixel evidence.
+function recoverOpticalPickup(model,visual,lines,staffs,gray,w,h){
+  const m=model.state.measures,q=measureQa(model.state),vq=measureQa(visual.state);
+  if(model.state.timeN!==3||model.state.timeD!==4||lines.length<3||lines.length!==staffs.length||
+    m.length<=visual.state.measures.length||model.noteCount!==visual.noteCount||
+    model.avgConfidence<.82||q.over||q.sums[0]<=0||q.sums[0]>=q.target||
+    q.sums.slice(1).some(n=>Math.abs(n-q.target)>.01))return null;
+  const keys=lines.map(l=>l.fragment.find(v=>v.kind==='attribute'&&Number.isInteger(v.keyFifths)&&v.confidence>=.90)?.keyFifths);
+  if(keys.some(n=>n===undefined||n!==keys[0])||Math.abs(keys[0])>7)return null;
+  const key=keys[0],sharp=['F','C','G','D','A','E','B'],flat=['B','E','A','D','G','C','F'];
+  const keyLabel=key>=0?['C','G','D','A','E','B','F#','C#'][key]:['C','F','B♭','E♭','A♭','D♭','G♭','C♭'][-key];
+  const out=[],refs=[],proof=[];let offset=0,ties=0;
+  for(let i=0;i<lines.length;i++){
+    const st=staffs[i],sp=st.spacing,mu=musicalEvents(lines[i].fragment),heads=scanConnectedHeads(st).sort((a,b)=>a.x-b.x);
+    const yFor=p=>st.lines[4]-((p.octave-4)*7+'CDEFGAB'.indexOf(p.step)-2)*sp/2;
+    // A stray time-signature component may precede the pickup note.
+    if(i===0&&heads.length===mu.length+1&&mu[0]?.ir.pitch&&
+       heads[0].x<heads[1].x-sp*.8&&Math.abs(heads[0].y-yFor(mu[0].ir.pitch))>sp*.9&&
+       Math.abs(heads[1].y-yFor(mu[0].ir.pitch))<sp*.6)heads.shift();
+    if(!mu.length||heads.length!==mu.length)return null;
+    let n=0,count=0;while(offset+count<m.length&&n<mu.length){n+=m[offset+count].length;count++;}
+    if(n!==mu.length||!count)return null;
+    const row=[],strict=visualBarCandidates(gray,w,h,lines[i]).filter(v=>v.side<=.12);
+    for(let j=0;j<mu.length;j++){
+      const v=mu[j],h=heads[j],e={...v.e};
+      if(v.ir.kind==='rest'){
+        if(e.dur!==1||Number(v.ir.confidence)<.78)return null;
+        let rx=null;
+        for(let dx=-Math.ceil(sp*2);dx<=Math.ceil(sp*.6);dx++){
+          const x=h.x+dx,form=scanRhythm(st,{x,y:st.lines[2],isRest:true,restX:x});
+          if(form.dur===1){rx=x;break;}
+        }
+        if(rx===null)return null;
+        row.push({x:rx,y:st.lines[2],e,rest:true});continue;
+      }
+      const p=v.ir.pitch;if(!p||p.octave<4||p.octave>5||h.synthetic||!'CDEFGAB'.includes(p.step))return null;
+      const y=yFor(p);if(Math.abs(h.y-y)>sp*.60)return null;
+      let verified=false;
+      for(let dx=-Math.ceil(sp*.72);dx<=Math.ceil(sp*.72);dx++){
+        const x=h.x+dx,f=scanRhythm(st,{x,y});
+        if(f.dur!==e.dur||!f.stem)continue;
+        let dark=0,total=0;
+        for(let yy=Math.round(y-sp*.38);yy<=y+sp*.38;yy++){
+          if(st.lines.some(l=>Math.abs(yy-l)<=1.2))continue;
+          for(let xx=Math.round(x-sp*.60);xx<=x+sp*.60;xx++){total++;if(W.omrGrayAt(st.img,xx,yy)<160)dark++;}
+        }
+        if(total&&dark/total>=.16){verified=true;break;}
+      }
+      if(!verified)return null;
+      // Never erase an ambiguous printed accidental in this path.
+      const expected=key>0&&sharp.slice(0,key).includes(p.step)?1:key<0&&flat.slice(0,-key).includes(p.step)?-1:0;
+      if(p.alter&&p.alter!==expected){
+        const bars=strict.filter(b=>b.x>=h.x-sp*2.5&&b.x<=h.x-sp*.85);
+        if(bars.length!==1||Number(v.ir.confidence)>.60)return null;
+        let ink=0,total=0;
+        for(let yy=Math.round(y-sp*1.4);yy<=y+sp*1.4;yy++){
+          if(st.lines.some(l=>Math.abs(l-yy)<=1.6))continue;
+          for(let xx=Math.round(h.x-sp*2.5);xx<=h.x-sp*.85;xx++){
+            if(Math.abs(xx-bars[0].x)<=sp*.16)continue;
+            total++;if(W.omrGrayAt(st.img,xx,yy)<160)ink++;
+          }
+        }
+        if(total<sp*sp*.6||ink/total>.035)return null;
+        e.note=e.note.replace(/[#♭]/g,'')+(expected===1?'#':expected===-1?'♭':'');
+        proof.push({row:i,note:j,blankAccidentalArea:true,inkRatio:ink/total});
+      }
+      if(expected&&!p.alter)e.note+=expected===1?'#':'♭';
+      row.push({x:h.x,y,e});
+    }
+    const bars=[];let off=0;
+    for(const measure of m.slice(offset,offset+count-1)){
+      off+=measure.length;
+      const a=row[off-1].x,b=row[off].x,found=strict.filter(v=>v.x>a+sp*.85&&v.x<b-sp*.85);
+      if(found.length!==1)return null;bars.push(found[0].x);
+    }
+    // Unexplained printed boundaries are not discarded.
+    if(strict.some(v=>v.x>row[0].x&&v.x<row.at(-1).x&&
+      !bars.some(x=>Math.abs(x-v.x)<sp*.25)&&!row.some(h=>Math.abs(h.x-v.x)<=sp*.85)))return null;
+    // A genuine tie must have a continuous off-staff arc, not merely equal pitches.
+    for(let j=0;j<row.length-1;j++){
+      const a=row[j],b=row[j+1];
+      if(a.rest||b.rest||a.e.note!==b.e.note||a.e.dur<2||b.e.dur<2||
+         !bars.some(x=>x>a.x&&x<b.x)||b.x-a.x<sp*5)continue;
+      let best=0;
+      for(const side of [-1,1])for(let amp=.8;amp<=3.1;amp+=.15)for(let base=.15;base<=.65;base+=.15){
+        let hit=0,total=0;
+        for(let k=2;k<=18;k++){
+          const t=k/20,x=a.x+(b.x-a.x)*t,y=a.y+side*sp*(base+amp*4*t*(1-t));
+          if(st.lines.some(v=>Math.abs(v-y)<1.8))continue;
+          total++;let found=false;
+          for(let dy=-2;dy<=2;dy++)if(!st.lines.some(v=>Math.abs(v-y-dy)<1.4)&&W.omrGrayAt(st.img,x,y+dy)<170)found=true;
+          if(found)hit++;
+        }
+        if(total>=9)best=Math.max(best,hit/total);
+      }
+      if(best>=.83){a.e.tieStart=true;b.e.tieStop=true;ties++;}
+      // A repeated long note across a bar with uncertain curved ink is not
+      // silently labelled as tied; the optical proof remains in diagnostics.
+      proof.push({row:i,from:j,tieCoverage:best});
+    }
+    off=0;
+    for(const orig of m.slice(offset,offset+count)){
+      out.push(row.slice(off,off+orig.length).map(v=>v.e));off+=orig.length;
+    }
+    row.forEach(v=>refs.push({system:i,x:v.x,event:v.e}));offset+=count;
+    proof.push({row:i,bars,events:row.length});
+  }
+  if(offset!==m.length)return null;
+  return {...model,state:{...model.state,keyLabel,measures:out},refs,segmentation:'optical-pickup',pickupBeats:q.sums[0],opticalPickupProof:proof,ties};
+}
+function hasPaddedPickup(built,model,lines,staffs,gray,w,h){
+  if(built.segmentation!=='visual-fit'||built.state.measures.length>=model.state.measures.length||model.noteCount!==built.noteCount)return false;
+  const q=measureQa(model.state),bq=measureQa(built.state);
+  if(q.sums[0]<=0||q.sums[0]>=q.target||bq.sums[0]!==q.target||q.exactRatio<.70)return false;
+  const a=model.state.measures[0],b=built.state.measures[0],st=staffs[0];
+  if(!st||a.length!==b.length||a.some((e,i)=>e.note!==b[i].note)||a.length!==1)return false;
+  const mu=musicalEvents(lines[0].fragment),heads=scanConnectedHeads(st).sort((a,b)=>a.x-b.x);
+  const shift=heads.length===mu.length+1?1:0;
+  if(heads.length!==mu.length+shift||heads.length<shift+2)return false;
+  const x0=heads[shift].x,x1=heads[shift+1].x,sp=st.spacing;
+  return visualBarCandidates(gray,w,h,lines[0]).some(v=>v.side<=.12&&v.x>x0+sp*.65&&v.x<x1-sp*.65);
+}
 function candidateScore(b){const q=measureQa(b.state),m=b.state.measures.length,dp=Number(b.dpExactRatio)||0;return q.exactRatio*100+dp*18-q.over*14+Math.min(25,m)*.35+(b.avgConfidence||0)*5;}
 function measureQa(state){const target=Number(state.timeN)||4,scale=(Number(state.timeD)||4)/4,sums=(state.measures||[]).map(m=>m.reduce((a,e)=>a+(Number(e.dur)||0)*scale,0)),exact=sums.filter(v=>Math.abs(v-target)<.01).length,over=sums.filter(v=>v>target+.01).length;return{target,sums,exactRatio:sums.length?exact/sums.length:0,over};}
 function filterMainInputs(pre,pageWidth){const all=pre.inputs||[];if(!all.length)return[];const maxW=Math.max(...all.map(v=>v.box?.w||0));let main=all.filter(v=>(v.box?.w||0)>=Math.max(pageWidth*.48,maxW*.60));if(!main.length)main=all.filter(v=>(v.box?.w||0)>=maxW*.72);main.sort((a,b)=>(a.box?.y||0)-(b.box?.y||0)||(a.box?.x||0)-(b.box?.x||0));const seen=new Map(),out=[];for(const input of main){const b=input.box,sys=b?.system,prev=seen.get(sys),top=b.y+(b.padUp||0);if(prev&&top-(prev.y+(prev.padUp||0))<Math.max(b.lineSpacing,prev.lineSpacing)*9)continue;seen.set(sys,b);out.push(input);}return out;}
@@ -617,7 +740,7 @@ function scanTitleCandidates(data,canvas){
   for(const row of rows){const sorted=row.words.sort((a,b)=>a.bbox.x0-b.bbox.x0),groups=[];for(const w of sorted){const last=groups.at(-1),prev=last?.at(-1);if(!last||w.bbox.x0-prev.bbox.x1>Math.max(row.h,w.bbox.y1-w.bbox.y0)*3)groups.push([w]);else last.push(w);}for(const group of groups){const bbox={x0:Math.min(...group.map(w=>w.bbox.x0)),x1:Math.max(...group.map(w=>w.bbox.x1)),y0:Math.min(...group.map(w=>w.bbox.y0)),y1:Math.max(...group.map(w=>w.bbox.y1))};candidates.push({text:group.map(w=>w.text.trim()).join(' '),bbox});}}
   return candidates;
 }
-async function recognizeCanvas(canvas,filename,pageIndex,vectorFallback=null){
+async function recognizeCanvas(canvas,filename,pageIndex,vectorFallback=null,requireOptical=false){
   canvas=removePageFrame(canvas);
   const rt=await ensureRuntime(),gray=canvasGray(canvas),chosen=choosePreprocess(rt,gray,canvas.width,canvas.height);if(!chosen)return{staffDetected:false};
   const {pre,inputs,threshold}=chosen;if(!(pre.inputs||[]).length)return{staffDetected:false};if(!inputs.length)return{staffDetected:true,ok:false,reason:'오선은 찾았지만 본문 악보 줄을 안정적으로 분리하지 못했습니다.'};
@@ -691,12 +814,12 @@ async function recognizeCanvas(canvas,filename,pageIndex,vectorFallback=null){
     if(accepted.length)openTailEvidence.push({system:i,accepted});
   }
   const geometryLines=cvStaffs.length===lines.length?lines.map((line,i)=>({...line,input:{...line.input,box:{...line.input.box,x:cvStaffs[i].x0,w:cvStaffs[i].x1-cvStaffs[i].x0,y:cvStaffs[i].lines[0],padUp:0,lineSpacing:cvStaffs[i].spacing}}})):lines;
-  const barPlan=visualBarPlan(gray,canvas.width,canvas.height,geometryLines),modelBuilt=toStateModel(lines,filename),visualBuilt=toStateVisual(lines,filename,gray,canvas.width,canvas.height,threshold,cvStaffs),beatBuilt=toStateBeat(lines,filename),hybridBuilt=lines.some(l=>l.fragment.some(ir=>ir.kind==='attribute'&&ir.time?.num&&ir.time?.den&&(Number(ir.time.num)!==4||Number(ir.time.den)!==4)))?null:buildCvHybrid(canvas,filename,lines,barPlan),g=visualBuilt.barGeometry||{},geometryStrong=g.lines===lines.length&&g.modalInternalBars>=2&&g.support>=2&&g.measures>=lines.length*2,built=recoverPrintedPickup(modelBuilt,hybridBuilt,visualBuilt)||recoverWholeNotePitch(modelBuilt,beatBuilt,hybridBuilt,geometryLines,cvStaffs)||(hybridBuilt&&measureQa(hybridBuilt.state).exactRatio>=.95&&measureQa(hybridBuilt.state).over===0?hybridBuilt:null)||recoverEmptyVisualMeasure(visualBuilt,modelBuilt,beatBuilt,geometryLines,cvStaffs,gray,canvas.width,canvas.height)||recoverLostVisualMeasures(visualBuilt,modelBuilt,beatBuilt,geometryLines,cvStaffs,gray,canvas.width,canvas.height)||(geometryStrong?visualBuilt:[modelBuilt,visualBuilt,beatBuilt].sort((a,b)=>{
+  const barPlan=visualBarPlan(gray,canvas.width,canvas.height,geometryLines),modelBuilt=toStateModel(lines,filename),visualBuilt=toStateVisual(lines,filename,gray,canvas.width,canvas.height,threshold,cvStaffs),beatBuilt=toStateBeat(lines,filename),hybridBuilt=lines.some(l=>l.fragment.some(ir=>ir.kind==='attribute'&&ir.time?.num&&ir.time?.den&&(Number(ir.time.num)!==4||Number(ir.time.den)!==4)))?null:buildCvHybrid(canvas,filename,lines,barPlan),g=visualBuilt.barGeometry||{},geometryStrong=g.lines===lines.length&&g.modalInternalBars>=2&&g.support>=2&&g.measures>=lines.length*2,built=recoverOpticalPickup(modelBuilt,visualBuilt,geometryLines,cvStaffs,gray,canvas.width,canvas.height)||recoverPrintedPickup(modelBuilt,hybridBuilt,visualBuilt)||recoverWholeNotePitch(modelBuilt,beatBuilt,hybridBuilt,geometryLines,cvStaffs)||(hybridBuilt&&measureQa(hybridBuilt.state).exactRatio>=.95&&measureQa(hybridBuilt.state).over===0?hybridBuilt:null)||recoverEmptyVisualMeasure(visualBuilt,modelBuilt,beatBuilt,geometryLines,cvStaffs,gray,canvas.width,canvas.height)||recoverLostVisualMeasures(visualBuilt,modelBuilt,beatBuilt,geometryLines,cvStaffs,gray,canvas.width,canvas.height)||(geometryStrong?visualBuilt:[modelBuilt,visualBuilt,beatBuilt].sort((a,b)=>{
     const rank=c=>candidateScore(c)-(c.segmentation==='visual-fit'&&c.state.measures.length<=lines.length*1.2?150:0);
     return rank(b)-rank(a);
-  })[0]),q=measureQa(built.state),staves=lines.length,suspiciousShort=staves>=3&&built.state.measures.length<=4,enough=built.noteCount>=Math.max(6,staves*3)&&built.state.measures.length>=Math.max(2,Math.floor(staves*.8)),rhythmOk=built.segmentation==='printed-pickup'?true:built.segmentation==='cv-hybrid'?(q.over===0&&q.exactRatio>=.99):built.segmentation==='visual-fit'?(q.over===0&&q.exactRatio>=.99&&built.barGeometry?.support>=2&&((built.correctionAvg<=.20&&built.rawExactRatio>=.75)||(built.correctionAvg<=.12&&built.rawExactRatio>=.40&&built.barGeometry?.support>=3))):(q.over===0&&(q.exactRatio>=.9||(built.state.measures.length<=2&&q.exactRatio>=.5))),confOk=built.avgConfidence>=.45,shapeOk=!built.shapeEvidence||built.shapeEvidence.every(row=>row.every(e=>Number.isFinite(e.rhythm.dur)&&e.rhythm.dur>0));
-  const lostMeasureConsensus=hasLostMeasureConsensus(built,modelBuilt,beatBuilt);
-  if(!(vectorFallback&&(lostMeasureConsensus||suspiciousShort||!enough||!rhythmOk||!confOk||!shapeOk)))W.dispatchEvent(new CustomEvent('ulmoa:omr-analysis',{detail:{version:'702',staves,threshold,boxes:lines.map(l=>l.input.box),state:built.state,noteCount:built.noteCount,restCount:built.restCount||0,barGeometry:built.barGeometry,quality:q,shapeEvidence:built.shapeEvidence,segmentation:built.segmentation,emptyVisualRecovered:!!built.emptyVisualRecovered,wholePitchRecovered:!!built.wholePitchRecovered,pickupBeats:built.pickupBeats||0,lostVisualRecovered:!!built.lostVisualRecovered,boundaryProof:built.boundaryProof,lostMeasureConsensus,accepted:!lostMeasureConsensus&&!suspiciousShort&&enough&&rhythmOk&&confOk&&shapeOk,
+  })[0]),q=measureQa(built.state),staves=lines.length,suspiciousShort=staves>=3&&built.state.measures.length<=4,enough=built.noteCount>=Math.max(6,staves*3)&&built.state.measures.length>=Math.max(2,Math.floor(staves*.8)),rhythmOk=['printed-pickup','optical-pickup'].includes(built.segmentation)?true:built.segmentation==='cv-hybrid'?(q.over===0&&q.exactRatio>=.99):built.segmentation==='visual-fit'?(q.over===0&&q.exactRatio>=.99&&built.barGeometry?.support>=2&&((built.correctionAvg<=.20&&built.rawExactRatio>=.75)||(built.correctionAvg<=.12&&built.rawExactRatio>=.40&&built.barGeometry?.support>=3))):(q.over===0&&(q.exactRatio>=.9||(built.state.measures.length<=2&&q.exactRatio>=.5))),confOk=built.avgConfidence>=.45,shapeOk=!built.shapeEvidence||built.shapeEvidence.every(row=>row.every(e=>Number.isFinite(e.rhythm.dur)&&e.rhythm.dur>0));
+  const lostMeasureConsensus=hasLostMeasureConsensus(built,modelBuilt,beatBuilt),paddedPickup=hasPaddedPickup(built,modelBuilt,geometryLines,cvStaffs,gray,canvas.width,canvas.height),retryUnverified=requireOptical&&built.segmentation!=='optical-pickup';
+  if(!(vectorFallback&&(retryUnverified||paddedPickup||lostMeasureConsensus||suspiciousShort||!enough||!rhythmOk||!confOk||!shapeOk)))W.dispatchEvent(new CustomEvent('ulmoa:omr-analysis',{detail:{version:'702',staves,threshold,boxes:lines.map(l=>l.input.box),state:built.state,noteCount:built.noteCount,restCount:built.restCount||0,barGeometry:built.barGeometry,quality:q,shapeEvidence:built.shapeEvidence,segmentation:built.segmentation,emptyVisualRecovered:!!built.emptyVisualRecovered,wholePitchRecovered:!!built.wholePitchRecovered,pickupBeats:built.pickupBeats||0,opticalPickupProof:built.opticalPickupProof,paddedPickup,lostVisualRecovered:!!built.lostVisualRecovered,boundaryProof:built.boundaryProof,lostMeasureConsensus,accepted:!retryUnverified&&!paddedPickup&&!lostMeasureConsensus&&!suspiciousShort&&enough&&rhythmOk&&confOk&&shapeOk,
     visualOpticalDebug:visualBuilt.opticalDebug,
     candidateDiagnostics:[modelBuilt,visualBuilt,beatBuilt,hybridBuilt].filter(Boolean).map(v=>({
       method:v.segmentation||'model',measures:v.state.measures.length,notes:v.noteCount,
@@ -708,6 +831,8 @@ async function recognizeCanvas(canvas,filename,pageIndex,vectorFallback=null){
       return musicalEvents(line.fragment).filter(v=>v.ir.kind==='note').map(v=>({x:Math.round(v.x),note:v.e.note,conf:+(Number(v.ir.confidence)||0).toFixed(2),feature:printedAccidentalProbe(gray,canvas.width,canvas.height,staff,v.x,v.e.note)})).filter(v=>/[파시]|[#♭]/.test(v.note));
     }),perLine:barPlan.perLine,support:barPlan.support,modalInternalBars:barPlan.modalInternalBars,threshold,passDiagnostics,openTailEvidence,scanRows:geometryLines.map((line,i)=>({box:line.input.box,cvStaff:cvStaffs[i]?{x0:cvStaffs[i].x0,x1:cvStaffs[i].x1,spacing:cvStaffs[i].spacing,lines:cvStaffs[i].lines}:null,heads:cvStaffs[i]?scanConnectedHeads(cvStaffs[i]).length:null,headXs:cvStaffs[i]?scanConnectedHeads(cvStaffs[i]).map(h=>Math.round(h.x)):null,hollowHeads:cvStaffs[i]?scanHollowHeads(cvStaffs[i]).map(h=>({x:h.x,k:h.k,ring:h.ring})).slice(0,40):null,modelNoteXs:musicalEvents(lines[i].fragment).filter(v=>v.ir.kind==='note').map(v=>Math.round(v.x)),modelShapes:modelNoteShapeDiagnostics(cvStaffs[i],lines[i].fragment),pitchProposals:visualPitchProposals(cvStaffs[i],lines[i].fragment),modelRestXs:musicalEvents(lines[i].fragment).filter(v=>v.ir.kind==='rest').map(v=>Math.round(v.x)),strict:visualBarCandidates(gray,canvas.width,canvas.height,line).filter(v=>v.side<=.12).map(v=>({x:Math.round(v.x),side:+v.side.toFixed(2)})).slice(0,20),rescue:recoverFaintBarlines(gray,canvas.width,canvas.height,line.input.box).map(v=>Math.round(v.x)).slice(0,20)}))}
   }}));
+  if(retryUnverified)return{staffDetected:true,ok:false,reason:'고해상도 재판독에서도 원본 마디와 음표의 교차 검증을 통과하지 못했습니다.'};
+  if(paddedPickup)return{staffDetected:true,ok:false,reason:'못갖춘마디의 원래 길이와 인쇄 마디선이 일치하지 않아 변환을 중단했습니다.'};
   if(lostMeasureConsensus)return{staffDetected:true,ok:false,reason:`마디 수가 서로 다르게 인식되었습니다. (오선 분석 ${built.state.measures.length}마디 / 교차 분석 ${modelBuilt.state.measures.length}마디) 누락된 악보를 만들지 않도록 변환을 중단했습니다.`};
   if(suspiciousShort||!enough||!rhythmOk||!confOk||!shapeOk)return{staffDetected:true,ok:false,reason:`AI가 ${staves}개 악보 줄을 찾았지만 결과 검증을 통과하지 못했습니다. (${built.state.measures.length}마디 · 음표 ${built.noteCount}개 · 박자일치 ${Math.round(q.exactRatio*100)}% · 신뢰도 ${Math.round(built.avgConfidence*100)}%${built.segmentation==='visual-fit'?` · 마디 ${built.barGeometry?.perLine?.join('·')||'?'} · 원판독 ${Math.round((built.rawExactRatio||0)*100)}% · 평균리듬보정 ${(built.correctionAvg||0).toFixed(2)}박`:''} · ${built.segmentation==='cv-hybrid'?'오선기하+AI 쉼표':built.segmentation==='visual-fit'?'인쇄 마디선+박자표 검증':built.segmentation==='beat-dp'?'박자표 기반 재구성':'AI 마디선'} 기준)`};
   if(typeof W.ocrCanvas==='function'&&typeof W.attachOcrToOmr==='function'){try{status('음표 인식 완료 · 제목과 가사 위치 확인 중…');const data=await W.ocrCanvas(canvas,'제목·가사 OCR');const safeText={...data,lines:scanTitleCandidates(data,canvas),words:(data.words||[]).filter(w=>Number(w.confidence)>=60)};W.attachOcrToOmr(built.cvSystems?{state:built.state,systems:built.cvSystems}:lyricAdapter(lines,built),safeText,filename);}catch(err){console.warn('AI OMR lyric OCR skipped',err);}}
@@ -741,18 +866,37 @@ async function pdfScanCanvases(file){
         canvas.vectorScore=readMaestroPage(ops,OPS,fontNames,W.ev);
       }catch(err){console.warn('Embedded notation unavailable',err);}
     }
+    // Image-containing PDF: prepare a bounded high-contrast score crop, used
+    // only if the original page cannot pass verification.
+    if(images.length===1&&hasVector&&!rotated&&!canvas.vectorScore){
+      const staff=W.findStaffSystems(canvas);
+      if(staff.length>=3&&staff.length<=12){
+        const sp=staff[0].spacing,base=2.05,scale=2.5;
+        const x0=Math.max(0,Math.round((Math.min(...staff.map(s=>s.x0))-1.9*sp)/base)),x1=Math.min(page.getViewport({scale:1}).width,Math.round((Math.max(...staff.map(s=>s.x1))+1.2*sp)/base));
+        const y0=Math.max(0,Math.round((staff[0].lines[0]-2.4*sp)/base)),y1=Math.min(page.getViewport({scale:1}).height,Math.round((staff.at(-1).lines[4]+2.4*sp)/base));
+        if(x1>x0&&y1>y0&&(x1-x0)*(y1-y0)*scale*scale<5000000){
+          const c=document.createElement('canvas');c.width=Math.ceil((x1-x0)*scale);c.height=Math.ceil((y1-y0)*scale);
+          const ctx=c.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);
+          await page.render({canvasContext:ctx,viewport:page.getViewport({scale}),transform:[1,0,0,1,-x0*scale,-y0*scale]}).promise;
+          const im=ctx.getImageData(0,0,c.width,c.height);
+          for(let k=0;k<im.data.length;k+=4){const v=im.data[k]*.299+im.data[k+1]*.587+im.data[k+2]*.114<110?0:255;im.data[k]=im.data[k+1]=im.data[k+2]=v;}
+          ctx.putImageData(im,0,0);canvas.opticalRetry=c;
+        }
+      }
+    }
     pages.push(canvas);
   }await pdf.destroy();return pages;
 }
 async function aiImport(file,options={}){
   if(!file)return;busy();status('AI 악보 인식 준비 중…');
-  try{const isPdf=/pdf$/i.test(file.type)||/\.pdf$/i.test(file.name||''),canvases=isPdf?await pdfScanCanvases(file):[await W.fileToCanvas(file,2200)],states=[],stats=[];let anyStaff=false;for(let i=0;i<canvases.length;i++){status(`${isPdf?'PDF':'이미지'} ${i+1}/${canvases.length} · 오선 찾는 중…`);const v=canvases[i].vectorScore;let source=canvases[i];if(!isPdf){const corrected=straightenStaffPhoto(source);source=corrected.canvas;if(corrected.proof)status('촬영 기울기 보정 · 오선 재분석 중…');}let r=await recognizeCanvas(source,file.name,i,v);
+  try{const isPdf=/pdf$/i.test(file.type)||/\.pdf$/i.test(file.name||''),canvases=isPdf?await pdfScanCanvases(file):[await W.fileToCanvas(file,2200)],states=[],stats=[];let anyStaff=false;for(let i=0;i<canvases.length;i++){status(`${isPdf?'PDF':'이미지'} ${i+1}/${canvases.length} · 오선 찾는 중…`);const v=canvases[i].vectorScore;let source=canvases[i];if(!isPdf){const corrected=straightenStaffPhoto(source);source=corrected.canvas;if(corrected.proof)status('촬영 기울기 보정 · 오선 재분석 중…');}let r=await recognizeCanvas(source,file.name,i,v||canvases[i].opticalRetry);
       if(!r.ok&&v){
         const state={...W.emptyState(),title:W.fileBaseName(file.name),pageOrientation:'landscape',timeN:v.timeN,timeD:v.timeD,keyLabel:v.keyLabel,measures:v.measures};
         const quality=measureQa(state);
         r={staffDetected:true,ok:true,state,staves:v.staves,noteCount:v.noteCount,restCount:v.restCount,avgConfidence:1,quality,segmentation:'embedded-glyph'};
         W.dispatchEvent(new CustomEvent('ulmoa:omr-analysis',{detail:{...r,accepted:true,version:'702-vector',candidateDiagnostics:[],evidence:'embedded notation and printed paths'}}));
       }
+      if(!r.ok&&canvases[i].opticalRetry){status('원본 PDF 고해상도 마디·음표 재검증 중…');r=await recognizeCanvas(canvases[i].opticalRetry,file.name,i,null,true);}
       anyStaff=anyStaff||r.staffDetected;if(r.staffDetected&&!r.ok){stopped(r.reason);status('⚠ '+r.reason,'warn');return;}if(r.ok){states.push(r.state);stats.push(r);}else if(options.strictStaff){const reason=(i+1)+'쪽에서 일반 오선 악보를 찾지 못했습니다. 계이름·하트 악보라면 OCR 방식을 선택해 주세요.';stopped(reason);status('⚠ '+reason,'warn');return;}}if(anyStaff&&states.length){if(states.length!==canvases.length){const reason='일부 페이지를 읽지 못해 전체 변환을 중단했습니다.';stopped(reason);status('⚠ '+reason,'warn');return;}const merged=W.mergeImportedStates(states,file.name);if(!merged)throw new Error('AI 인식 결과를 합치지 못했습니다.');W.resetActiveLibrary();W.loadState(merged);const notes=stats.reduce((a,v)=>a+v.noteCount,0),staves=stats.reduce((a,v)=>a+v.staves,0),avg=stats.reduce((a,v)=>a+v.avgConfidence,0)/stats.length;preview(W.summariseImportedState(merged),`AI OMR β · ${staves}줄 · ${merged.measures.length}마디 · 음표 ${notes}개 · ${stats.some(v=>v.segmentation==='embedded-glyph')?'PDF 기호 직접 분석 포함':'평균 신뢰도 '+Math.round(avg*100)+'%'}`);status(`✓ AI 악보 초안 완료 · ${merged.measures.length}마디. 저장 전 원본과 계이름·리듬·쉼표·임시표를 대조해 주세요.`,'ok');return;}if(!options.strictStaff&&typeof legacyImport==='function'){status('오선보가 아니라 기존 계이름/OCR 방식으로 전환합니다…');return legacyImport(file);}throw new Error('악보 인식 방식을 선택하지 못했습니다.');}
   catch(err){console.error(err);const msg=err?.message||String(err);stopped(msg);status('분석 실패: '+msg,'warn');preview('');}
 }
