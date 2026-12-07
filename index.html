@@ -32,6 +32,7 @@
 <link rel="stylesheet" href="math-garden/portal.css?v=20261021a">
 <link rel="stylesheet" href="assets/moa-page-guide.css?v=20261027-conversation1">
 <script src="assets/moa-guide-audio.js?v=20261027-conversation1" defer></script>
+<link rel="stylesheet" href="assets/habom-workbench.css?v=20261207">
 </head>
 <body class="notebook-home">
 <header class="note-header">
@@ -77,6 +78,7 @@
 </section>
 
 <aside class="moa-page-guide" aria-label="모아의 페이지 안내"><img class="moa-page-guide__portrait" src="assets/moa-hello-wave-20261012.webp" width="112" height="126" alt="손을 흔드는 모아" decoding="async"><div class="moa-page-guide__bubble"><p class="moa-page-guide__message">게임도 자료도, 여기서 함께 찾아볼까?</p><button class="moa-page-guide__listen" type="button" aria-label="모아 안내 듣기" aria-pressed="false">▶ 듣기</button><span class="moa-page-guide__status" role="status" aria-live="polite"></span></div></aside>
+<section id="habomWorkbench" class="habom-workbench" aria-label="나의 수업 준비함"></section>
 <section class="hb-shortcuts" aria-labelledby="hb-shortcut-title">
 <div class="hb-shortcut-heading"><h2 id="hb-shortcut-title">바로 찾기</h2><span>게임해보고, 자료를 찾고, 궁금한 말도 알아봐요.</span></div>
 <nav class="home-five-gardens" aria-label="모아의 다섯 정원">
@@ -115,7 +117,7 @@
     <div class="filters note-filters" aria-label="빠른 분류">
       <button class="active" type="button" data-search="">전부</button>
       <button type="button" data-search="게임">게임</button>
-      <button type="button" data-search="음악">음악</button>
+      <button type="button" data-search="음악">음악</button><button type="button" data-search="외부 자료">외부 자료</button>
     </div>
   </div>
 </section>
@@ -127,7 +129,7 @@
   </div>
 
   <div class="tool-grid scrapbook-grid" id="toolGrid">
-    <article class="tool-card scrapbook-entry entry-game" data-tags="인지 게임 아이와 시각 주의 기억 집행 읽기 쓰기 맞춤법 띄어쓰기 차근차근 모아 생각정원">
+    <article class="tool-card scrapbook-entry entry-game" data-kind="games" data-tags="인지 게임 아이와 시각 주의 기억 집행 읽기 쓰기 맞춤법 띄어쓰기 차근차근 모아 생각정원">
       <span class="entry-index">01</span>
       <a class="entry-visual game-window" href="gardens/">
         <span class="window-bar">● ● ●</span>
@@ -136,7 +138,7 @@
       <div class="entry-copy"><span class="entry-topic">인지 · 생각 · 학습 · 음악 · 마음</span><h3>모아의 다섯 정원</h3><p>해보고 싶은 활동을 목적에 맞는 정원에서 찾아요.</p><a href="gardens/">다섯 정원 둘러보기 →</a></div>
     </article>
 
-    <article class="tool-card scrapbook-entry entry-game entry-music" data-tags="게임 음악 음악게임 음악정원 박자꽃 톡톡 리듬 박자 리코더 운지 아이와">
+    <article class="tool-card scrapbook-entry entry-game entry-music" data-kind="games music" data-tags="게임 음악 음악게임 음악정원 박자꽃 톡톡 리듬 박자 리코더 운지 아이와">
       <span class="entry-index">02</span>
       <a class="entry-visual game-window music-window" href="music-garden/" aria-label="모아의 음악정원 열기">
         <span class="window-bar">● ● ●</span>
@@ -145,7 +147,7 @@
       <div class="entry-copy"><span class="entry-topic">음악게임 · 리듬 · 리코더</span><h3>모아의 음악정원</h3><p>리듬정원·악기합주·음악탐험과 색깔악보</p><a href="music-garden/">정원 둘러보기 →</a></div>
     </article>
 
-    <article class="tool-card scrapbook-entry entry-game entry-heart" data-tags="음악 음악도구 색깔악보 하트악보 악보 계이름 직접만들기">
+    <article class="tool-card scrapbook-entry entry-game entry-heart" data-kind="music" data-tags="음악 음악도구 색깔악보 하트악보 악보 계이름 직접만들기">
       <span class="entry-index">03</span>
       <a class="entry-visual game-window heart-window" href="heart-score/" aria-label="하트 색깔악보 만들기 열기">
         <span class="window-bar">● ● ●</span>
@@ -154,21 +156,21 @@
       <div class="entry-copy"><span class="entry-topic">음악 도구 · 악보 만들기</span><h3>하트 색깔악보 만들기</h3><p>노래를 하트 색깔악보로 만들기</p><a href="heart-score/">악보 만들기 →</a></div>
     </article>
 
-    <article class="tool-card scrapbook-entry entry-music" data-tags="게임 음악 소리정원 멜로디 리듬 만들기 순서 기억 소리 따라하기">
+    <article class="tool-card scrapbook-entry entry-music" data-kind="games music" data-tags="게임 음악 소리정원 멜로디 리듬 만들기 순서 기억 소리 따라하기">
       <span class="entry-index">04</span>
       <a class="entry-visual game-window music-window" href="sound-garden/" aria-label="모아의 소리정원 열기">
         <span class="window-bar">● ● ●</span>
-        <img src="assets/moa-music-garden-approved.webp?v=20261011-approved" alt="모아의 음악정원에서 함께 활동하는 모아 캐릭터">
+        <img src="music-garden/previews/sound-20261201.jpg" alt="실제 소리정원 멜로디와 리듬 만들기 화면">
       </a>
       <div class="entry-copy"><span class="entry-topic">음악놀이 · 직접 만들기</span><h3>모아의 소리정원</h3><p>색깔 칸으로 멜로디와 리듬을 만들고 소리를 따라해요.</p><a href="sound-garden/">소리정원 시작하기 →</a></div>
     </article>
-    <article class="tool-card scrapbook-entry entry-music" data-tags="교육 사이트 수업자료 학습지 특수교육 인지 AAC AI 코딩 음악도구 모음 링크 북마크 훅패드 Hookpad 송메이커 크롬뮤직랩 그루브피자 파타탭 교육">
+    <article class="tool-card scrapbook-entry entry-resource" data-kind="resources" data-tags="교육 사이트 수업자료 학습지 특수교육 인지 AAC AI 코딩 음악도구 모음 링크 북마크 훅패드 Hookpad 송메이커 크롬뮤직랩 그루브피자 파타탭 교육">
       <span class="entry-index">05</span>
       <a class="entry-visual game-window heart-window" href="music-toolbox/" aria-label="교육 사이트·수업자료 모아보기 페이지 열기">
         <span class="window-bar">● ● ●</span>
         <img src="assets/heart-score-preview.jpg" alt="기존 음악 제작 도구의 악보 예시">
       </a>
-      <div class="entry-copy"><span class="entry-topic">참고사이트 · 바로가기</span><h3>교육 사이트·수업자료 모아보기</h3><p>특수교육·학습지·교육게임·음악·AI 사이트를 모아둔 링크 책장</p><a href="music-toolbox/">수업자료 사이트 찾아보기 →</a></div>
+      <div class="entry-copy"><span class="entry-topic">참고사이트 · 바로가기</span><h3>수업자료 찾기</h3><p>특수교육·학습지·교육게임·음악·AI 사이트를 모아둔 링크 책장</p><a href="music-toolbox/">수업자료 사이트 찾아보기 →</a></div>
     </article>
   </div>
   <div class="empty-state" id="emptyState" hidden><b>아직 없어요.</b><a href="request/">제안하기 →</a></div>
@@ -203,7 +205,8 @@
   <div class="memo-output" id="memoOutput" hidden><pre id="memoText"></pre><button class="btn primary" id="copyMemo" type="button">복사하기</button></div><p class="privacy-note">개인정보는 입력하지 마세요. 서버로 전송되지 않습니다.</p>
 </dialog>
 <div class="toast" id="toast" role="status"></div>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=20261207-filter"></script>
 <script src="assets/habom-navigation.js?v=20261205-nav2" defer></script>
+<script src="assets/habom-workbench.js?v=20261207" defer></script>
 </body>
 </html>

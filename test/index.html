@@ -29,7 +29,7 @@ footer{padding:28px 20px;text-align:center;color:#78908c;font-size:13px}
 .boomDots i{width:32px;height:36px;border-radius:9px;background:#ef4240;color:#fff;display:grid;place-items:center;font-size:13px;font-style:normal}
 .boomDots i:nth-child(2){background:#e58d35}.boomDots i:nth-child(3){background:#f3e746;color:#344055}.boomDots i:nth-child(4){background:#88c76a}.boomDots i:nth-child(5){background:#5aa19c}.boomDots i:nth-child(6){background:#564caf}.boomDots i:nth-child(7){background:#bc4c91}
 .boomVisual b{font-size:13px}
-</style>
+.ready-divider{margin-top:42px;padding-top:22px;border-top:1px solid #dce7e0;color:#31574c}</style>
 <link rel="stylesheet" href="../assets/habom-brand.css?v=20261010b">
 <link rel="icon" type="image/png" sizes="32x32" href="../assets/habom-favicon-v3-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="../assets/habom-favicon-v3-16.png">
@@ -39,19 +39,19 @@ footer{padding:28px 20px;text-align:center;color:#78908c;font-size:13px}
 <body>
 <header><a href="../" class="brand" aria-label="일단 해봄 홈"><img class="brand-logo" src="../assets/habom-approved-wordmark.webp" width="170" height="57" alt="울모아쌤의 일단 해봄"></a><nav aria-label="상단 메뉴"><a href="../">홈</a><a href="../thinking-garden/">생각정원</a><a href="../materials/">자료</a></nav></header>
 <main>
-<section class="intro"><div class="eyebrow">TEST / MAKING IN PROGRESS</div><h1>만드는 중이에요. <span aria-hidden="true">🧪</span></h1><p>개발 중인 도구를 먼저 열어보고, 사용성을 점검하는 공간입니다. 테스트 페이지의 기능과 디자인은 계속 변경될 수 있습니다.</p></section>
+<section class="intro"><div class="eyebrow">TEST / MAKING IN PROGRESS</div><h1>개발실 · 실험 프로그램 <span aria-hidden="true">🧪</span></h1><p>개발 중인 도구를 먼저 열어보고, 사용성을 점검하는 공간입니다. 테스트 페이지의 기능과 디자인은 계속 변경될 수 있습니다.</p></section>
 <section class="card" aria-labelledby="ildanTitle">
 <div><small>시범 운영 · 상담/교육 보조도구</small><h2 id="ildanTitle">일단써봄</h2><p>학생의 생각·행동을 부담 없이 기록하고, 상황을 연습해 볼 수 있는 프로그램입니다. 코딩에서 아이디어를 얻은 디자인과 학생·치료사·학부모 역할별 화면을 시험 중입니다.</p>
 <div class="tags"><span>한 장 기록</span><span>상황 연습</span><span>코딩 실험실</span><span>역할별 화면</span></div>
 <a class="start" href="ildan-sseobom/" aria-label="일단써봄 테스트 프로그램 열기">일단써봄 테스트 열기 ↗</a><div style="margin-top:12px"><a href="ildan-sseobom/design-v14/" style="display:inline-block;padding:12px 18px;border:1px solid #a8cbb8;border-radius:11px;background:#fff;color:#176458;text-decoration:none;font-weight:800;">간편·자세히 기록 체험(v14) ↗</a></div></div>
 <div class="visual" aria-hidden="true"><span class="bar">● ● ● &nbsp; TEST MODE</span><code>if (ready) &#123;</code><strong>일단써봄.</strong><code>&nbsp; start();</code><code>&#125;</code><em>기능을 먼저, 재미는 선택적으로.</em></div>
 </section>
-<section class="card" aria-labelledby="boomStudioTitle">
- <div><small>음악 수업 · 프로그램 테스트</small>
- <h2 id="boomStudioTitle">🥁 붐웨커 Studio</h2>
+<h2 class="ready-divider">일반 수업용 도구로 이동</h2><p>아래 도구는 실험 목록과 분리해 음악정원에서 이용할 수 있어요. 기존 북마크를 위해 여기에도 바로가기를 남겼어요.</p><section class="card" aria-labelledby="boomStudioTitle">
+ <div><small>음악정원 · 수업용 도구</small>
+ <h2 id="boomStudioTitle">🥁 붐웨커 음표 따라치기</h2>
  <p>색깔 동그라미가 내려오는 낙하 연주와 박자에 맞춰 움직이는 색깔악보를 연습해요. 악보를 이미지·PDF로 저장할 수도 있어요.</p>
  <div class="tags"><span>낙하 연주</span><span>움직이는 색깔악보</span><span>수업 전체화면</span><span>PNG·PDF</span></div>
- <a class="start" href="../boomwhacker/" aria-label="붐웨커 Studio 열기">붐웨커 Studio 열기 ↗</a>
+ <a class="start" href="../boomwhacker/" aria-label="붐웨커 음표 따라치기 열기">붐웨커 음표 따라치기 열기 ↗</a>
  </div>
  <div class="boomVisual" aria-label="도 레 미 파 솔 라 시 색깔 붐웨커 그림">
   <span>🎼 색깔음표로 연주해요</span>
@@ -59,5 +59,5 @@ footer{padding:28px 20px;text-align:center;color:#78908c;font-size:13px}
   <b>1 → 2 → 1 → 2 → 시·작!</b>
  </div>
 </section>
-<div class="privacy"><strong>개인정보 주의:</strong> 이곳은 공개 시연 페이지입니다. 실제 학생의 이름, 상담 내용, 연락처, 의료정보를 입력하지 마세요. 닉네임은 실제 로그인 인증이 아니며 담당 치료사별 구글 드라이브 자동 저장 기능도 아직 연결되지 않았습니다.</div>
+<div class="privacy"><strong>개인정보 주의:</strong> 이곳은 공개 시연 페이지입니다. 실제 학생의 이름, 상담 내용, 연락처, 의료정보를 입력하지 마세요. 개발실에서는 가상의 테스트 정보만 사용하세요. 로그인·저장·권한 기능이 모든 버전에서 검증된 것은 아닙니다.</div>
 </main><footer>일단 해봄 · 울모아쌤 · 테스트 공간</footer></body></html>

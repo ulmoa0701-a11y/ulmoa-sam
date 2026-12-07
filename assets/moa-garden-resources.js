@@ -57,7 +57,7 @@ const group=root.querySelector('#gardenGamePanel'),resources=root.querySelector(
 const cards=root.querySelector('#gardenResourceCards');
 const message=root.querySelector('#gardenResourceNote');
 const buttons=[...root.querySelectorAll('[data-garden-view]')];
-const subjects=[...root.querySelectorAll('[data-garden-topic]')];
+const subjects=[...root.querySelectorAll('button[data-garden-topic]')];
 let view=new URLSearchParams(location.search).get('view')||'games';
 if(!Object.hasOwn(names,view))view='games';
 let topic=garden==='music'?new URLSearchParams(location.search).get('topic')||'all':'all';
