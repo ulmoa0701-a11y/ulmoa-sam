@@ -2,6 +2,7 @@ name: Heart Score OMR QA
 on:
   push:
     paths:
+      - 'heart-score/index.html'
       - 'heart-score/omr-ai-v*.js'
       - 'heart-score/omr-bar-consensus-v1.mjs'
       - 'heart-score/omr-bar-rescue-v1.mjs'
@@ -28,6 +29,8 @@ jobs:
           node --check heart-score/omr-ai-v702.js
           node --check heart-score/omr-scan-evidence-v1.mjs
           node --check heart-score/omr-bar-rescue-v1.mjs
+      - name: Test main editor import safeguards
+        run: node heart-score/qa/main-import-regression.mjs
       - name: Test independent pitch and rhythm validator
         run: node heart-score/qa/omr-exact-validator-regression.mjs
       - name: Run OMR measure regression (unit only, not image E2E)
