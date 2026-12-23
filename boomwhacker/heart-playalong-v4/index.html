@@ -70,7 +70,7 @@ a{color:inherit}
 .drawer summary img{width:20px;height:20px}
 .drawer summary:after{content:"＋";color:#d4cea2;font-size:19px;font-weight:400}
 .drawer[open] summary:after{content:"−"}
-.config{padding:0 18px 20px;display:grid;grid-template-columns:2fr 1fr 1fr;gap:15px}
+.config{padding:0 18px 20px;display:grid;grid-template-columns:1fr 1fr;gap:15px}
 .field{min-width:0;display:flex;flex-direction:column;gap:8px}
 .field label{font-size:11px;color:#a1bead;font-weight:750}
 .field select{width:100%;min-width:0;color:#f7f8f3;background:#234b41;border:1px solid #a7c3ae60;border-radius:10px;padding:13px 14px;font-size:12px}
@@ -120,7 +120,7 @@ a{color:inherit}
 .key b{font-size:clamp(12px,3.7vw,18px)}
 .drawer{margin:18px 12px 0}
 .config{grid-template-columns:1fr 1fr;gap:12px}
-.field:first-child{grid-column:1/-1}
+
 .themes{grid-column:1/-1}
 .config-foot{grid-column:1/-1}
 .footlinks{margin:17px 14px}
@@ -142,8 +142,20 @@ a{color:inherit}
  .guide-select button{font-size:10px;padding:9px 8px}
 }
 
+.song-bar{display:flex;align-items:center;gap:12px;margin:0 0 12px;min-width:0;color:#cfe0d3}
+.song-bar label{font-size:12px;font-weight:750;white-space:nowrap}
+.song-bar select{min-width:0;max-width:400px;flex:1;color:#f7f8f3;background:#234b41;border:1px solid #a7c3ae80;border-radius:12px;padding:10px 12px;font-size:14px;min-height:42px}
+.song-bar select optgroup,.song-bar select option{background:#234b41;color:#f7f8f3}
+.song-info{font-size:12px;color:#c3d5c7;line-height:1.4;min-width:0}
+.song-info strong{color:#f1d79a;font-weight:750}
+@media(max-width:740px){
+ .song-bar{margin:0 14px 10px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 9px}
+ .song-bar select{width:100%;max-width:none;font-size:14px;min-height:40px;padding:9px 10px}
+ .song-info{grid-column:2;font-size:11px}
+}
 </style>
 <script defer src="../performance-views/scores.js"></script>
+<script defer src="./songs.js?v=20261223"></script>
 <script defer src="./assets/forest-grass-data.js"></script>
 </head>
 <body>
@@ -151,6 +163,7 @@ a{color:inherit}
 <header class="masthead"><div class="brand"><div class="brand-mark"><img src="./assets/note.svg" alt=""></div><div class="brand-name"><strong>일단 해봄 · 음악정원</strong><span>ULMOA HEART PLAYALONG</span></div></div><a class="toplink" href="../../music-garden/">← 음악정원</a></header>
 <div class="heading"><div><p class="kicker">모아의 하트 산책길 · V4</p><h1>하트 색깔악보 따라 연주하기</h1></div><p>하트 악보를 보며 내 속도로 한 박씩 연주해요</p></div>
 <main>
+<div class="song-bar"><label for="song" id="songLabel">연주곡</label><select id="song" aria-describedby="songInfo"></select><span class="song-info" id="songInfo" aria-live="polite"></span></div>
 <section class="stage" id="stage" aria-label="장면 속에 직접 놓인 원본 하트색깔악보 연주 무대">
 <canvas id="score" width="1440" height="820" role="img" aria-label="두 줄 하트색깔악보. 하트 하나는 한 박이며 두 봉우리의 시각 안내는 별도의 음이 아닙니다"></canvas>
 <div class="hud" aria-hidden="true"><div class="song"><i></i><strong id="hudTitle">모아의 출발 신호</strong></div><span class="progress" id="hudProgress">01 / 08 마디</span></div>
@@ -169,9 +182,9 @@ a{color:inherit}
 <button type="button" data-guide="heart" aria-pressed="false">하트 강조만</button>
 </div></div>
 <section class="instrument" aria-label="붐웨커 음"><div class="instrument-label"><strong>내 색깔 악기</strong><span>도 · 레 · 미 · 파 · 솔 · 라 · 시</span></div><div class="keys" id="keys"></div></section>
-<details class="drawer" id="drawer"><summary><span><img src="./assets/settings.svg" alt="">곡 · 속도 · 배경 바꾸기</span></summary>
-<div class="config"><div class="field"><label for="song">연주곡</label><select id="song"></select></div>
-<div class="field"><label for="notes">악기 음</label><select id="notes"><option value="3">3음 · 도 미 솔</option><option value="5" selected>5음 · 도 레 미 솔 라</option><option value="8">8음 · 전체</option></select></div>
+<details class="drawer" id="drawer"><summary><span><img src="./assets/settings.svg" alt="">속도 · 악기 · 배경 바꾸기</span></summary>
+<div class="config">
+<div class="field"><label for="notes">악기 음 표시</label><select id="notes"><option value="auto" selected>곡에 필요한 음</option><option value="3">3음 · 도 미 솔</option><option value="5">5음 · 도 레 미 솔 라</option><option value="8">8음 · 전체</option></select></div>
 <div class="field"><label for="tempo">연주 속도</label><select id="tempo"><option value="0.75">천천히</option><option value="1" selected>보통</option><option value="1.15">빠르게</option></select></div>
 
 <div class="field themes" style="grid-column:1/-1"><label>장면 고르기</label><div class="themes"><button data-theme="forest" aria-pressed="true">깊은 숲</button><button data-theme="night" aria-pressed="false">별밤</button><button data-theme="classroom" aria-pressed="false">햇살 교실</button></div></div>
@@ -183,7 +196,8 @@ a{color:inherit}
 window.addEventListener("DOMContentLoaded",()=>{
 "use strict";
 const $=selector=>document.querySelector(selector), canvas=$("#score"),ctx=canvas.getContext("2d");
-const SCORES=window.__PERFORMANCE_SCORES__;
+const BASE_SCORES=window.__PERFORMANCE_SCORES__;
+const SCORES=Array.isArray(BASE_SCORES)?[...BASE_SCORES,...(window.__HEART_V4_EXTRA_SCORES__||[])]:[];
 const status=$("#status"),playButton=$("#play");
 if(!Array.isArray(SCORES)||SCORES.length<8){status.textContent="연주곡을 불러오지 못했습니다";playButton.disabled=true;return}
 const NOTES=["도","레","미","파","솔","라","시","높은도"];
@@ -540,13 +554,14 @@ function render(b,time=performance.now()){
  $("#hudProgress").textContent=String(Math.min(song.bars.length,Math.floor(Math.max(0,b)/song.meter)+1)).padStart(2,"0")+" / "+String(song.bars.length).padStart(2,"0")+" 마디";
  return page
 }
+const activeTones=new Set();
 function makeTone(note,time,dur=0.36){
  const hz=frequencyOf(note);if(!hz||!audio)return;
  const osc=audio.createOscillator(),gain=audio.createGain();osc.type="sine";osc.frequency.setValueAtTime(hz,time);
  const length=Math.max(.07,Math.min(dur,1.6));
  gain.gain.setValueAtTime(.0001,time);gain.gain.exponentialRampToValueAtTime(.14,time+.014);
  gain.gain.exponentialRampToValueAtTime(.0001,time+length);
- osc.connect(gain).connect(audio.destination);osc.start(time);osc.stop(time+length+.02)
+ osc.connect(gain).connect(audio.destination);activeTones.add(osc);osc.onended=()=>activeTones.delete(osc);osc.start(time);osc.stop(time+length+.02)
 }
 function scheduleNotes(nowBeat){
  if(!audio||nowBeat<0)return;
@@ -556,7 +571,7 @@ function scheduleNotes(nowBeat){
  }
 }
 function setPlayLabel(){playButton.querySelector("span").textContent=playing?"일시정지":beat>-song.meter&&beat<endBeat()?"이어서 연주":"연주 시작";playButton.querySelector("img").src="./assets/"+(playing?"pause":"play")+".svg"}
-function stop(){playing=false;cancelAnimationFrame(rafId);setPlayLabel();startAmbient()}
+function stop(){playing=false;cancelAnimationFrame(rafId);for(const osc of activeTones){try{osc.stop()}catch{}}activeTones.clear();setPlayLabel();startAmbient()}
 function stopAmbient(){if(ambientId)cancelAnimationFrame(ambientId);ambientId=0}
 function ambientFrame(now){
  if(playing||reduced||document.hidden||theme!=="forest"){ambientId=0;return}
@@ -588,8 +603,26 @@ playButton.addEventListener("click",()=>togglePlay().catch(e=>{status.textConten
 $("#restart").addEventListener("click",reset);
 $("#full").addEventListener("click",async()=>{try{if(!document.fullscreenElement)await $("#stage").requestFullscreen();else await document.exitFullscreen()}catch(e){status.textContent="전체 화면을 지원하지 않는 브라우저입니다"}});
 const songPicker=$("#song");
-songPicker.innerHTML=SCORES.map((s,i)=>'<option value="'+i+'">'+s.title.replaceAll("<","&lt;")+'</option>').join("");
-songPicker.addEventListener("change",()=>{song=SCORES[+songPicker.value];$("#hudTitle").textContent=song.title;reset()});
+const requiredNotes=s=>NOTES.filter(note=>s.events.some(e=>e.note===note));
+const categoryFor=s=>s.category==="동요"?(requiredNotes(s).length<=5?"동요 · 3~5음":"동요 · 6~8음"):s.category==="캐럴·클래식"?"캐럴 · 클래식":s.category==="박자 연습"?"박자 연습":"모아 연습곡";
+for(const label of ["동요 · 3~5음","동요 · 6~8음","캐럴 · 클래식","모아 연습곡","박자 연습"]){
+ const group=document.createElement("optgroup");group.label=label;
+ SCORES.forEach((s,i)=>{if(categoryFor(s)!==label)return;const opt=document.createElement("option");opt.value=String(i);opt.textContent=s.title+" · "+requiredNotes(s).length+"음";group.append(opt)});
+ if(group.children.length)songPicker.append(group);
+}
+$("#songLabel").textContent="연주곡 ("+SCORES.length+"곡)";
+songPicker.value=String(SCORES.indexOf(song));
+function syncSongInfo(){
+ const needed=requiredNotes(song),info=$("#songInfo");
+ info.replaceChildren();
+ const count=document.createElement("strong");count.textContent=needed.length+"음";
+ info.append(count," · "+needed.map(n=>n==="높은도"?"높은 도":n).join(" · "));
+ $("#hudTitle").textContent=song.title;
+}
+songPicker.addEventListener("change",()=>{
+ const next=SCORES[+songPicker.value];if(!next)return;
+ song=next;syncSongInfo();syncKeys();reset();
+});
 // Changing practice tempo must preserve the *current* musical position, even mid-count-in.
  // Re-anchor the visual/audio event clock without adding note onsets.
  $("#tempo").addEventListener("change",e=>{
@@ -609,8 +642,9 @@ document.querySelectorAll("[data-guide]").forEach(btn=>btn.addEventListener("cli
  status.innerHTML="<strong>박자 안내</strong> · "+({"sparkle":"왼쪽에서 오른쪽으로 금빛이 한 번씩 반짝여요","firefly":"반딧불 한 마리가 봉우리를 차례로 비춰요","moa":"모아가 두 봉우리를 짧게 밟아요","heart":"한 번에 한 봉우리만 은은하게 강조해요"}[motion]);
  render(beat)
 }));
-$("#notes").addEventListener("change",()=>{document.querySelectorAll(".key").forEach(k=>k.setAttribute("aria-disabled",String(!allowedNotes().includes(k.dataset.note))))});
-const allowedNotes=()=>{const v=+$("#notes").value;return v===3?["도","미","솔"]:v===5?["도","레","미","솔","라"]:NOTES};
+const allowedNotes=()=>{const mode=$("#notes").value;return mode==="auto"?requiredNotes(song):mode==="3"?["도","미","솔"]:mode==="5"?["도","레","미","솔","라"]:NOTES};
+function syncKeys(){document.querySelectorAll(".key").forEach(k=>k.setAttribute("aria-disabled",String(!allowedNotes().includes(k.dataset.note))))}
+$("#notes").addEventListener("change",syncKeys);
 document.querySelectorAll("[data-theme]").forEach(btn=>btn.addEventListener("click",()=>{
  theme=btn.dataset.theme;document.querySelectorAll("[data-theme]").forEach(x=>x.setAttribute("aria-pressed",String(x===btn)));render(beat);
  if(theme==="forest")startAmbient();else stopAmbient()
@@ -630,7 +664,7 @@ const fontState=()=>({
 window.__HEART_V4_QA__={beatParts,geometry,crestTravel,stepPose,beatCue,guideOpacity,guideState,fireflyPose,sceneMotionState,grassPose,effectiveGuide,pageAt,fontState,sceneInfo:()=>({theme,mobile:display.mobile,scene:theme==="forest"?(display.mobile?"forest-enchanted-mobile":"forest-enchanted"):theme,loaded:ready(display.mobile?"forest-enchanted-mobile":"forest-enchanted")}),getState:()=>({beat,playing,speed,theme,motion,meter:song.meter,title:song.title,audioState:audio?.state||"none",playedCount:played.size,pixelRatio:display.pixelRatio,grassTufts:(GRASS[display.mobile?"mobile":"desktop"]||[]).length,ambientFrames,ambientActive:ambientId!==0}),render:(b,time)=>render(b,time??performance.now()),assets:()=>Object.fromEntries(imageNames.map(n=>[n,ready(n)]))};
 window.addEventListener("resize",()=>render(beat));
 document.addEventListener("visibilitychange",()=>{if(document.hidden)stopAmbient();else if(!playing)startAmbient()});
-getAssets();$("#hudTitle").textContent=song.title;reset();
+getAssets();syncSongInfo();syncKeys();reset();
 // Canvas retains pixels rendered before web-font readiness. Repaint the SAME beat
 // after both fonts settle without restarting playback, touching notes or changing tempo.
 if(document.fonts?.load){

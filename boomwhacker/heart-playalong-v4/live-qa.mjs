@@ -139,6 +139,38 @@ try {
       cueTiming[1].glow===0&&
       cueTiming[2].left===0&&cueTiming[2].right===1,
       config.name+": public guide lit both crests together or wrong half-beat timing");
+    const selectionChecks=await page.evaluate(()=>{
+      const q=window.__HEART_V4_QA__,picker=document.querySelector("#song");
+      const scores=[...window.__PERFORMANCE_SCORES__,...(window.__HEART_V4_EXTRA_SCORES__||[])];
+      const rect=picker.getBoundingClientRect(),stage=document.querySelector("#stage").getBoundingClientRect();
+      const results=[];
+      for(const [i,s] of scores.entries()){
+        picker.value=String(i);picker.dispatchEvent(new Event("change"));
+        const needed=new Set(s.events.filter(e=>e.note!=="쉼").map(e=>e.note));
+        const activeKeys=[...document.querySelectorAll(".key")].filter(k=>k.getAttribute("aria-disabled")==="false").map(k=>k.dataset.note);
+        const state=q.getState();
+        for(const b of [0,.5,s.meter,s.beats-.1])q.render(b,0);
+        results.push({title:s.title,valid:state.title===s.title&&!state.playing&&state.beat===-s.meter&&
+          needed.size===activeKeys.length&&activeKeys.every(k=>needed.has(k))&&
+          s.bars.every(b=>Math.abs(b.end-b.start-s.meter)<1e-8)&&
+          s.events.every((e,j)=>e.id===j&&e.dur>0&&Math.abs(e.start-(j?s.events[j-1].start+s.events[j-1].dur:0))<1e-8)});
+      }
+      return {extra:window.__HEART_V4_EXTRA_SCORES__?.length,options:picker.options.length,groups:picker.querySelectorAll("optgroup").length,visible:rect.height>0&&rect.bottom<=stage.top,results};
+    });
+    check(selectionChecks.extra===12&&selectionChecks.options===20&&selectionChecks.groups===5,
+      config.name+": 12 new melodies + 8 original scores and five groups");
+    check(selectionChecks.visible&&selectionChecks.results.every(r=>r.valid),
+      config.name+": visible song picker, all score changes and required-note display, exact beats and renders");
+    await page.locator("#song").selectOption("8");
+    await page.locator("#tempo").selectOption("1.15");
+    await page.locator("#play").click();
+    await page.waitForFunction(()=>window.__HEART_V4_QA__.getState().playedCount>0,{},{timeout:9000});
+    check((await page.evaluate(()=>window.__HEART_V4_QA__.getState())).audioState==="running",
+      config.name+": new song actually schedules audio");
+    await page.locator("#song").selectOption("9");
+    const switched=await page.evaluate(()=>window.__HEART_V4_QA__.getState());
+    check(!switched.playing&&switched.title==="나비야"&&switched.playedCount===0&&switched.beat===-switched.meter,
+      config.name+": song change stops and resets previous playback");
     await page.locator("#song").selectOption("0");
     await page.locator('[data-guide="sparkle"]').click();
     await page.locator("#tempo").selectOption("0.75");
