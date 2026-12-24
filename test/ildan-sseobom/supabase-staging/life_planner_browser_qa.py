@@ -11,7 +11,7 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path == '/qa-harness':
             html = '''<!doctype html><html lang="ko"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/life-planner.css"><main id="root"></main><script type="module">
 import {mountLifePlanner} from '/life-planner.mjs';
-let state={rows:[{id:'p1',time:'09:00',name:'기상',optional:false},{id:'p2',time:'11:00',name:'공부',optional:false},{id:'p3',time:'16:00',name:'운동',optional:false}], days:{}, revision:1, enabled:true};
+let state={rows:[{id:'p1',time:'09:00',name:'기상',optional:false},{id:'p2',time:'11:00',name:'공부',optional:false},{id:'p3',time:'16:00',name:'운동',optional:false},{id:'p4',time:'21:00',name:'일기 쓰기',optional:false}], days:{}, revision:1, enabled:true};
 const copy=x=>JSON.parse(JSON.stringify(x));
 window.state=state;
 const api=async(path,opts={})=>{
@@ -25,7 +25,7 @@ const api=async(path,opts={})=>{
  const params=new URLSearchParams(path.split('?')[1]); const teacher=params.has('studentId');
  return {enabled:state.enabled,rows:teacher?[]:copy(state.rows),templateRevision:state.revision,days:Object.values(state.days).filter(r=>r.day>=params.get('from')&&r.day<=params.get('to')&&(!teacher||r.shared)).map(copy)};
 };
-window.remount=role=>mountLifePlanner(document.querySelector('#root'),{role,students:[{id:'s1',nickname:'가상 학생'}],api,toast:()=>{}});
+window.remount=role=>mountLifePlanner(document.querySelector('#root'),{role,students:[{id:'s1',nickname:'가상 학생'}],api,toast:()=>{},onDiary:()=>{window.diaryOpened=true}});
 await window.remount('student');
 </script></html>'''
             self.send_response(200);self.send_header("Content-Type","text/html; charset=utf-8");self.end_headers();self.wfile.write(html.encode());return
@@ -35,6 +35,8 @@ def check(page):
     page.goto(url)
     expect(page.get_by_role("heading",name="나의 생활계획표")).to_be_visible()
     expect(page.get_by_role("heading",name="기상",exact=True)).to_be_visible()
+    page.get_by_role("button",name="일기 쓰러 가기").click()
+    assert page.evaluate("window.diaryOpened === true")
     page.get_by_role("button",name="✓ 계획대로").first.click()
     expect(page.get_by_text("서버에 저장했어요.")).to_be_visible()
     page.locator('.lp-row').filter(has_text="공부").get_by_role("button",name="다르게 했어요").click()

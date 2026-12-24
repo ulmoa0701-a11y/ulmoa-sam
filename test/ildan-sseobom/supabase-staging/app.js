@@ -91,7 +91,8 @@ async function api(path,{method='GET',body}={}){
  if(error||!session?.access_token)throw Error('로그인이 필요합니다.');
  const headers={Authorization:'Bearer '+session.access_token,apikey:CFG.publishableKey};
  if(method!=='GET')headers['Content-Type']='application/json';
- const res=await fetch(CFG.apiUrl+'/'+path,{
+ const base=/^practice-planner(?:[?-]|$)/.test(path)?CFG.apiUrl.replace(/\/ildan-api$/,'/ildan-life-planner'):CFG.apiUrl;
+ const res=await fetch(base+'/'+path,{
   method,mode:'cors',credentials:'omit',headers,
   ...(method==='GET'?{}:{body:JSON.stringify(body??{})})
  });
@@ -318,7 +319,7 @@ function initLifePlanner(){
  const root=$('lifePlanner');if(!root||!me||!['student','therapist'].includes(me.role))return;
  const link=document.querySelector('[data-workspace-target="planner"]');
  if(me.role==='student'&&link){link.hidden=true;link.style.display='none';}
- void mountLifePlanner(root,{role:me.role,students,api,toast,onAvailability:enabled=>{if(!root.isConnected)return;if(link){link.hidden=!enabled;link.style.display=enabled?'':'none';}if(!enabled&&activeView==='planner')activateWorkspace('write');}});
+ void mountLifePlanner(root,{role:me.role,students,api,toast,onDiary:()=>{activateWorkspace('write');document.querySelector('.workspace-content')?.scrollIntoView({behavior:'smooth',block:'start'});},onAvailability:enabled=>{if(!root.isConnected)return;if(link){link.hidden=!enabled;link.style.display=enabled?'':'none';}if(!enabled&&activeView==='planner')activateWorkspace('write');}});
 }
 function bindWorkspace(){
  document.querySelectorAll('[data-workspace-target]').forEach(b=>b.addEventListener('click',()=>{
