@@ -1,0 +1,30 @@
+name: Ildan Life Planner Safety and Browser QA
+on:
+  pull_request:
+    paths:
+      - 'test/ildan-sseobom/supabase-staging/**'
+      - 'server/ildan-sseobom/**'
+      - '.github/workflows/ildan-life-planner-qa.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  planner:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Validate planner API and source
+        run: |
+          node --test server/ildan-sseobom/edge-function/planner-contract.test.mjs
+          node --check test/ildan-sseobom/supabase-staging/app.js
+          node --check test/ildan-sseobom/supabase-staging/life-planner.mjs
+      - name: Install synthetic browser runner
+        run: python3 -m pip install --quiet playwright==1.57.0
+      - name: Verify desktop and mobile with mock API only
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
+        run: python3 test/ildan-sseobom/supabase-staging/life_planner_browser_qa.py
