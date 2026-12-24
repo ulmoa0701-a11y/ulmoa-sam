@@ -11,9 +11,10 @@ const unb64=(s:string)=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 let cachedKey:CryptoKey|null=null;
 async function key(){
  if(cachedKey)return cachedKey;
- // Use the existing configured encryption secret, with a distinct purpose label.
- // This does not modify any old diary encryption or require a new paid service.
- const raw=env('RECORD_ENCRYPTION_KEY');if(!raw||unb64(raw).length!==32)throw Error('PLANNER_KEY_MISSING');
+ // Same sandbox key lifecycle as existing practice records, with a separate purpose label.
+ // Never rotate the service role key without a migration of existing practice data.
+ // This is not approved for clinical storage.
+ const raw=env('SUPABASE_SERVICE_ROLE_KEY');if(!raw)throw Error('PLANNER_KEY_MISSING');
  const hash=await crypto.subtle.digest('SHA-256',encoder.encode('ildan-life-planner-v1:'+raw));
  cachedKey=await crypto.subtle.importKey('raw',hash,'AES-GCM',false,['encrypt','decrypt']);
  return cachedKey;
@@ -53,6 +54,19 @@ Deno.serve(async(request:Request)=>{
  const url=env('SUPABASE_URL'),pubkey=env('SUPABASE_ANON_KEY'),secret=env('SUPABASE_SERVICE_ROLE_KEY');
  if(url!=='https://miohovwmhmtcvkurjamm.supabase.co'||env('CLINICAL_WRITES_ENABLED')==='true')return send({error:'연습 환경 전용입니다.'},403);
  const apiName=new URL(request.url).pathname.split('/').filter(Boolean).at(-1)||'';
+ if(apiName==='health'&&request.method==='GET'){
+  try{
+   if(!url||!pubkey||!secret)throw Error('CONFIG_MISSING');
+   const check=await seal({probe:'planner-ready'});
+   if((await open(check.nonce,check.ciphertext)).probe!=='planner-ready')throw Error('KEY_CHECK_FAILED');
+   const admin=createClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false}});
+   // Schema availability only: HEAD queries do not return any user records or counts.
+   const a=await admin.from('ildan_life_planner_settings').select('revision',{head:true}).limit(0);
+   const b=await admin.from('ildan_life_planner_days').select('revision',{head:true}).limit(0);
+   if(a.error||b.error)throw Error('SCHEMA_NOT_READY');
+   return send({ready:true,mode:'practice-only'});
+  }catch{return send({ready:false,mode:'practice-only'},503)}
+ }
  if(!endpoints.has(apiName))return send({error:'경로를 찾을 수 없습니다.'},404);
  if((apiName==='practice-planner')!==(request.method==='GET'))return send({error:'지원하지 않는 요청입니다.'},405);
  const bearer=request.headers.get('authorization')||'';
