@@ -6,7 +6,6 @@ import {createClient} from 'npm:@supabase/supabase-js@2';
 import {validateEntry,sharedSelection,validateSessionEntry} from './record-contract.mjs';
 import {pushMember,pushCron,studentReminderMember} from './push-service.ts';
 import {practiceExtras} from './practice-extras.ts';
-import {practicePlanner} from './practice-planner.ts';
 
 const encoder=new TextEncoder(),decoder=new TextDecoder();
 const env=(s:string)=>Deno.env.get(s)||'';
@@ -95,7 +94,7 @@ async function openJSON(nonce:string,ciphertext:string){
 }
 const requireText=(o:Obj,key:string)=>typeof o[key]==='string'?String(o[key]):'';
 const roles=new Set(['student','parent','therapist']);
-const endpoints=new Set(['test-therapist-signup','test-therapist-delete','me','records','share','unshare','session-notes','students','accounts','invites','claim-invite','invite-preview','invite-register','delete-record','revoke-invite','drive/status','health','practice-records','practice-media-sign','practice-share','practice-unshare','practice-delete','practice-update','practice-notifications','practice-notification-read','practice-feedback','practice-feedback-delete','practice-checkins','practice-checkin-delete','practice-planner','practice-planner-enable','practice-planner-template','practice-planner-day','push-config','push-status','push-subscribe','push-unsubscribe','push-test','push-dispatch','student-reminder-settings','student-reminder-subscribe','student-reminder-unsubscribe','student-reminder-test']);
+const endpoints=new Set(['test-therapist-signup','test-therapist-delete','me','records','share','unshare','session-notes','students','accounts','invites','claim-invite','invite-preview','invite-register','delete-record','revoke-invite','drive/status','health','practice-records','practice-media-sign','practice-share','practice-unshare','practice-delete','practice-update','practice-notifications','practice-notification-read','practice-feedback','practice-feedback-delete','practice-checkins','practice-checkin-delete','push-config','push-status','push-subscribe','push-unsubscribe','push-test','push-dispatch','student-reminder-settings','student-reminder-subscribe','student-reminder-unsubscribe','student-reminder-test']);
 const getRole=async(userDb:any,id:string)=>{
  const {data,error}=await userDb.from('ildan_members').select('user_id,role,therapist_id,student_id,display_alias').eq('user_id',id).maybeSingle();
  if(error)throw Error('ROLE_LOOKUP_FAILED');
@@ -441,10 +440,6 @@ export async function handle(request:Request):Promise<Response>{
    if(!sandboxSignupAllowed())return send({error:'연습 환경 전용입니다.'},403);
    return practiceExtras({apiName,request,admin,member,uid,send,body,
     seal:practiceSeal,open:practiceOpen,checkStudent});
-  }
-  if(['practice-planner','practice-planner-enable','practice-planner-template','practice-planner-day'].includes(apiName)){
-   if(!sandboxSignupAllowed())return send({error:'연습 환경 전용입니다.'},403);
-   return practicePlanner({apiName,request,admin,member,uid,send,body,seal:practiceSeal,open:practiceOpen,checkStudent});
   }
   // Practice-only cloud sync: role-scoped, AES-encrypted, non-clinical.
   // NEVER unlock the clinical records endpoints with reusable link-only auth.
