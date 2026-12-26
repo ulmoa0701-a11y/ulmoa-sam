@@ -68,7 +68,7 @@ def check(page):
     page.get_by_role("button",name="전체 시간표 보기").click()
     expect(page.get_by_role("heading",name="일기 쓰기",exact=True)).to_be_visible()
     # Quick mode compresses recorded rows without changing row order.
-    page.get_by_label("기상 계획대로 했어요",exact=True).check()
+    page.get_by_label("기상 계획대로 했어요",exact=True).click()
     expect(page.locator(".lp-compact-row").filter(has=page.get_by_role("heading",name="기상",exact=True))).to_be_visible()
     page.get_by_role("button",name="자세히 보기",exact=True).click()
     expect(page.get_by_label("기상 계획대로 했어요",exact=True)).to_be_checked()
@@ -128,7 +128,7 @@ def check(page):
     page.get_by_label("다음에는 어떻게 해 볼까?").select_option("small")
     expect(page.get_by_text("IF 11:00 공부 할 때 → THEN 5분만 먼저 해 보기")).to_be_visible()
     page.get_by_role("button",name="저장하고 일기 이어 쓰기").click()
-    assert page.evaluate("window.diaryReview.includes('다음 시도: 5분만 먼저 해 보기')")
+    page.wait_for_function("window.diaryReview?.includes('다음 시도: 5분만 먼저 해 보기')")
     expect(page.get_by_text("서버에 저장했어요.")).to_be_visible()
     day=page.locator("input[type=date]").input_value()
     assert page.evaluate("d=>window.state.days[d].review.strategy==='small'",day)
