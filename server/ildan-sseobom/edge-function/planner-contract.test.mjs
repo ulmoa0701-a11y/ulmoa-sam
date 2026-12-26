@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {validateRows,validateDay,dateOK} from './planner-contract.mjs';
+import {validateRows,validateDay,dateOK,validateWeekdays} from './planner-contract.mjs';
 import {practicePlanner} from './practice-planner.ts';
 const sample=[{id:'p1',time:'11:00',name:'공부',optional:false},{id:'p2',time:'16:00',name:'운동',optional:false}];
 test('date and plan validation, invalid time and duplicate row IDs rejected',()=>{assert(dateOK('2026-12-25'));assert(!dateOK('2026-02-31'));assert.throws(()=>validateRows([...sample,{...sample[0]}]));assert.throws(()=>validateRows([{...sample[0],time:'25:00'}]));});
@@ -26,4 +26,25 @@ test('review is private, shared only explicitly, and retained by a legacy save',
  assert.equal((await call('student','s1','practice-planner-day',{day,revision:2,shared:false,data:{...legacy,review:{}}})).revision,3);
  assert(!(await call('therapist','t1',query+'&studentId=s1')).days.some(d=>d.day===day));
  assert.equal((await call('student','s1',query)).days.find(d=>d.day===day).review.strategy,'');
+});
+
+test('weekday templates and day focus are bounded and compatible with legacy clients',async()=>{
+ const override=[{id:'p3',time:'10:30',name:'코딩',optional:false}];
+ assert.throws(()=>validateWeekdays({'7':override}));assert.throws(()=>validateWeekdays([]));
+ assert.throws(()=>validateDay({rows:sample,records:{},extras:[],focusIds:['p1','p1']}));
+ assert.throws(()=>validateDay({rows:sample,records:{},extras:[],focusIds:['missing']}));
+ assert.deepEqual(validateDay({rows:sample,records:{},extras:[],focusIds:['p1']}).focusIds,['p1']);
+ const before=await call('student','s1',query);
+ const saved=await call('student','s1','practice-planner-template',{rows:sample,weekdays:{'2':override},revision:before.templateRevision});
+ assert.equal(saved.status,200);
+ assert.deepEqual((await call('student','s1',query)).weekdays['2'],override);
+ assert.deepEqual((await call('therapist','t1',query+'&studentId=s1')).weekdays,{});
+ const legacy=await call('student','s1','practice-planner-template',{rows:sample,revision:saved.revision});
+ assert.equal(legacy.status,200);assert.deepEqual((await call('student','s1',query)).weekdays['2'],override);
+ const day='2026-12-27',data={rows:sample,records:{},extras:[],focusIds:['p2'],review:{strategy:'small'}};
+ assert.equal((await call('student','s1','practice-planner-day',{day,revision:0,shared:false,data})).status,200);
+ assert(!(await call('therapist','t1',query+'&studentId=s1')).days.some(d=>d.day===day));
+ assert.equal((await call('student','s1','practice-planner-day',{day,revision:1,shared:true,data:{rows:sample,records:{},extras:[]}})).status,200);
+ const shared=(await call('therapist','t1',query+'&studentId=s1')).days.find(d=>d.day===day);
+ assert.deepEqual(shared.focusIds,['p2']);assert.equal(shared.review.strategy,'small');
 });
