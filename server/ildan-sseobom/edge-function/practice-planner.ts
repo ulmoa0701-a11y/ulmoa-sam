@@ -48,9 +48,11 @@ export async function practicePlanner({apiName,request,admin,member,uid,send,bod
  if(apiName==='practice-planner-day'&&post){
    if(!dateOK(b.day)||typeof b.shared!=='boolean'||!Number.isInteger(b.revision)||b.revision<0)return send({error:'기록 날짜를 확인해 주세요.'},400);
    let day;try{day=validateDay(b.data)}catch(e){return send({error:(e as Error).message},400)}
-   const {data:old,error:oe}=await admin.from(daysTable).select('revision').eq('student_id',uid).eq('day',b.day).maybeSingle();
+   const {data:old,error:oe}=await admin.from(daysTable).select('revision,private_nonce,private_ciphertext').eq('student_id',uid).eq('day',b.day).maybeSingle();
    if(oe)throw Error('PLANNER_DAY_READ_FAILED');
    if((old?.revision||0)!==b.revision)return send({error:'다른 기기에서 기록이 바뀌었어요. 새로고침 후 다시 기록해 주세요.'},409);
+   // Old cached clients do not send the optional review; keep it intact.
+   if(old&&!Object.hasOwn(b.data,'review')){const previous=await open(old.private_nonce,old.private_ciphertext);if(previous.review){try{day=validateDay({...day,review:previous.review})}catch(e){return send({error:'기존 돌아보기를 보존하려면 새로고침해 주세요.'},409)}}}
    const enc=await seal(day);const values={private_nonce:enc.nonce,private_ciphertext:enc.ciphertext,shared_with:b.shared?therapistId:null,revision:b.revision+1,updated_at:new Date().toISOString()};
    let result=old?await admin.from(daysTable).update(values).eq('student_id',uid).eq('day',b.day).eq('revision',b.revision).select('revision').maybeSingle():await admin.from(daysTable).insert({student_id:uid,day:b.day,...values}).select('revision').maybeSingle();
    if(result.error||!result.data)return send({error:'저장 충돌이 발생했어요. 다시 확인해 주세요.'},409);
