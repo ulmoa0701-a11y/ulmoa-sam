@@ -8,6 +8,7 @@ const colors={done:'#d9ebde',moved:'#dce9f8',changed:'#ede1f6',partial:'#f9eacb'
 const dateKey=(d=new Date())=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day};
 const add=(s,n)=>{const d=new Date(s+'T12:00:00+09:00');d.setUTCDate(d.getUTCDate()+n);return dateKey(d)};
 const dow=s=>new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',weekday:'short'}).format(new Date(s+'T12:00:00+09:00'));
+const weekday=s=>String(['일','월','화','수','목','금','토'].indexOf(dow(s)));
 const week=s=>{const offset=(['일','월','화','수','목','금','토'].indexOf(dow(s))+6)%7;return Array.from({length:7},(_,i)=>add(s,i-offset))};
 const clone=x=>JSON.parse(JSON.stringify(x));
 const key=()=>crypto.randomUUID();
@@ -30,18 +31,19 @@ function parseRows(text,existing=[]){const lines=text.split('\n').map(x=>x.trim(
 function rowsText(rows){return rows.map(r=>r.time+' '+r.name+(r.optional?' (선택)':'')).join('\n')}
 export async function mountLifePlanner(root,{role,students=[],api,toast,onAvailability,onDiary,onCoding}){
  if(!root||!['student','therapist'].includes(role))return;const therapist=role==='therapist';
- let studentId='',date=dateKey(),mode='day',enabled=false,rows=[],templateRevision=0,days=new Map(),busy=false,version=0,loadError='',draft=null,reviewOpen=false;
+ let studentId='',date=dateKey(),mode='day',enabled=false,rows=[],weekdays={},templateRevision=0,days=new Map(),busy=false,version=0,loadError='',draft=null,reviewOpen=false,full=false,goalOpen=false,goalsOnly=false;
  let timer={minutes:5,left:300,until:0},tick=null;
  root._lpCleanup?.();root._lpCleanup=()=>{clearInterval(tick);tick=null};root.classList.add('life-planner');
  const header=e('div'),controls=e('div',undefined,'lp-controls'),body=e('div'),status=e('p','','lp-status');status.setAttribute('role','status');
  root.replaceChildren(header,controls,status,body);header.append(e('h2','나의 생활계획표'),e('p',therapist?'학생이 직접 공유한 날짜만 확인할 수 있어요.':'원래 계획은 그대로, 실제로 한 활동은 자유롭게 기록해요.'));
- const apiPath=()=>{let w=week(date),q=new URLSearchParams({from:w[0],to:w[6]});if(therapist)q.set('studentId',studentId);return 'practice-planner?'+q.toString()};
+ const apiPath=()=>{let w=week(date),q=new URLSearchParams({from:therapist?w[0]:add(w[0],-1),to:w[6]});if(therapist)q.set('studentId',studentId);return 'practice-planner?'+q.toString()};
  function setBusy(x){busy=x;root.querySelectorAll('button,input,select,textarea').forEach(n=>n.disabled=x)}
- async function refresh(){if(therapist&&!studentId){enabled=false;draw();return}const v=++version;setBusy(true);status.textContent='생활계획표를 불러오는 중이에요.';try{const data=await api(apiPath());if(v!==version||!root.isConnected)return;enabled=data.enabled;rows=data.rows||[];templateRevision=data.templateRevision||0;days=new Map((data.days||[]).map(d=>[d.day,d]));loadError='';if(!therapist)onAvailability?.(enabled);status.textContent='';draw()}catch(err){if(v!==version||!root.isConnected)return;loadError=String(err.message||'연결을 확인해 주세요.');status.textContent='불러오지 못했어요. '+loadError;draw()}finally{if(v===version&&root.isConnected)setBusy(false)}}
- function current(){return days.get(date)||{day:date,rows:clone(rows),records:{},extras:[],revision:0,shared:false}}
+ async function refresh(){if(therapist&&!studentId){enabled=false;draw();return}const v=++version;setBusy(true);status.textContent='생활계획표를 불러오는 중이에요.';try{const data=await api(apiPath());if(v!==version||!root.isConnected)return;enabled=data.enabled;rows=data.rows||[];weekdays=data.weekdays||{};templateRevision=data.templateRevision||0;days=new Map((data.days||[]).map(d=>[d.day,d]));loadError='';if(!therapist)onAvailability?.(enabled);status.textContent='';draw()}catch(err){if(v!==version||!root.isConnected)return;loadError=String(err.message||'연결을 확인해 주세요.');status.textContent='불러오지 못했어요. '+loadError;draw()}finally{if(v===version&&root.isConnected)setBusy(false)}}
+ function planFor(day){return Object.hasOwn(weekdays,weekday(day))?weekdays[weekday(day)]:rows}
+ function current(){return days.get(date)||{day:date,rows:clone(planFor(date)),records:{},extras:[],revision:0,shared:false}}
  function showError(err){status.textContent='저장되지 않았어요. '+err.message;toast?.('생활계획표를 저장하지 못했어요.')}
- async function saveDay(next,target=date){if(busy)return false;setBusy(true);try{const out=await api('practice-planner-day',{method:'POST',body:{day:target,data:{rows:next.rows,records:next.records,extras:next.extras,...(next.review!==undefined?{review:next.review}:{})},revision:next.revision,shared:next.shared===true}});if(!root.isConnected)return false;next.revision=out.revision;next.shared=out.shared;days.set(target,next);status.textContent='서버에 저장했어요.';draw();return true}catch(err){showError(err);return false}finally{if(root.isConnected)setBusy(false)}}
- function selectDate(s){if(!s||busy)return;date=s;draft=null;reviewOpen=false;void refresh()}
+ async function saveDay(next,target=date){if(busy)return false;setBusy(true);try{const out=await api('practice-planner-day',{method:'POST',body:{day:target,data:{rows:next.rows,records:next.records,extras:next.extras,...(next.review!==undefined?{review:next.review}:{}),...(next.focusIds!==undefined?{focusIds:next.focusIds}:{})},revision:next.revision,shared:next.shared===true}});if(!root.isConnected)return false;next.revision=out.revision;next.shared=out.shared;days.set(target,next);status.textContent='서버에 저장했어요.';draw();return true}catch(err){showError(err);return false}finally{if(root.isConnected)setBusy(false)}}
+ function selectDate(s){if(!s||busy)return;date=s;draft=null;reviewOpen=false;goalOpen=false;goalsOnly=false;void refresh()}
  function draw(){if(!root.isConnected)return;controls.replaceChildren();body.replaceChildren();
    if(therapist){const select=e('select');select.setAttribute('aria-label','담당 학생');const placeholder=e('option','학생을 선택해 주세요');placeholder.value='';select.append(placeholder);for(const s of students){const o=e('option',s.nickname||'학생');o.value=s.id;select.append(o)}select.value=studentId;select.onchange=()=>{studentId=select.value;draft=null;void refresh()};controls.append(field('담당 학생',select))}
    if(loadError){body.append(b('다시 연결',refresh));return}
@@ -53,20 +55,46 @@ export async function mountLifePlanner(root,{role,students=[],api,toast,onAvaila
    if(!therapist)controls.append(b('기본 계획 수정',()=>{mode='plan';draw()}));else controls.append(b('기능 끄기',async()=>{if(!confirm('학생의 생활계획표 메뉴를 끌까요? 기존 기록은 삭제하지 않아요.'))return;setBusy(true);try{await api('practice-planner-enable',{method:'POST',body:{studentId,enabled:false}});await refresh()}catch(err){showError(err)}finally{setBusy(false)}}));
    if(mode==='plan'&&!therapist){plan();return}if(mode==='week'){weekly();return}daily()
  }
- function plan(){body.append(e('p','이미 기록한 날짜는 그대로 두고, 아직 기록하지 않은 날짜의 기본 계획을 바꿔요. 선택 활동은 꼭 하지 않아도 괜찮아요.'));const area=e('textarea');area.rows=10;area.value=rowsText(rows);area.placeholder='09:00 기상\n11:00 오전 공부\n21:00 일기 쓰기\n21:20 남은 공부 (선택)';body.append(field('한 줄에 시간과 활동',area),b('기본 계획 저장',async()=>{let next;try{next=parseRows(area.value,rows)}catch(err){status.textContent=err.message;return}setBusy(true);try{const r=await api('practice-planner-template',{method:'POST',body:{rows:next,revision:templateRevision}});if(!root.isConnected)return;rows=next;templateRevision=r.revision;mode='day';status.textContent='기본 계획을 저장했어요.';draw()}catch(err){showError(err)}finally{setBusy(false)}},'button'))}
+ function plan(){
+   body.append(e('p','매일 기본계획을 유지하면서 원하는 요일만 다르게 정할 수 있어요. 이미 저장한 날짜의 계획과 기록은 바뀌지 않아요.'));
+   const opts={'base':'매일 기본','1':'월요일','2':'화요일','3':'수요일','4':'목요일','5':'금요일','6':'토요일','0':'일요일'};
+   const choice=e('select');for(const k of ['base','1','2','3','4','5','6','0']){const o=e('option',opts[k]);o.value=k;choice.append(o)}choice.setAttribute('aria-label','계획 적용 요일');
+   const area=e('textarea');area.rows=10;area.placeholder='09:00 기상\n11:00 오전 공부\n21:00 일기 쓰기';
+   const notice=e('p','','lp-sub');const controls=e('div',undefined,'lp-controls');let loaded='base',loadedText='';
+   const load=()=>{const k=choice.value,isBase=k==='base',override=Object.hasOwn(weekdays,k);area.value=rowsText(isBase?rows:override?weekdays[k]:rows);notice.textContent=isBase?'모든 요일의 기본값이에요. 별도로 정한 요일은 유지돼요.':override?'이 요일만 별도 계획을 사용해요.':'아직 별도 계획이 없어요. 기본계획에서 시작할 수 있어요.';restore.hidden=isBase||!override;loaded=k;loadedText=area.value};
+   const persist=async(remove=false)=>{let nextRows=rows,nextWeek=clone(weekdays),k=choice.value;try{if(remove){delete nextWeek[k]}else{const next=parseRows(area.value,k==='base'?rows:(weekdays[k]??rows));if(k==='base')nextRows=next;else nextWeek[k]=next}}catch(err){status.textContent=err.message;return}setBusy(true);try{const result=await api('practice-planner-template',{method:'POST',body:{rows:nextRows,weekdays:nextWeek,revision:templateRevision}});if(!root.isConnected)return;rows=nextRows;weekdays=nextWeek;templateRevision=result.revision;mode='day';status.textContent='계획을 저장했어요.';draw()}catch(err){showError(err)}finally{if(root.isConnected)setBusy(false)}};
+   const restore=b('이 요일을 기본계획으로 되돌리기',()=>{if(confirm('아직 기록하지 않은 이 요일의 계획을 매일 기본계획으로 되돌릴까요?'))void persist(true)});choice.onchange=()=>{if(area.value!==loadedText&&!confirm('저장하지 않은 변경을 버리고 다른 요일을 볼까요?')){choice.value=loaded;return}load()};
+   controls.append(b('기본 계획 저장',()=>persist(),'button'),restore);body.append(field('계획 적용 요일',choice),notice,field('한 줄에 시간과 활동',area),controls);load()
+ }
  function daily(){body.append(e('h3',date+' ('+dow(date)+')'));const d=current();
    if(therapist&&!days.has(date)){body.append(e('p','이 날짜에 공유된 생활기록이 없어요.'));return}
    if(!therapist&&date===dateKey())projectCard(d);
+   if(therapist&&d.focusIds?.length){const focus=e('p','학생이 고른 핵심 목표: '+d.rows.filter(r=>d.focusIds.includes(r.id)).map(r=>r.name).join(' · '),'lp-rule');body.append(focus)}
    if(!d.rows.length&&!therapist)body.append(e('p','기본 계획 수정에서 나만의 시간표를 만들어 보세요.'));
-   if(!therapist){const share=input('checkbox');share.checked=d.shared;const control=field('이 날짜 기록을 담당 치료사에게 공유',share);share.onchange=async()=>{let next=clone(current());next.shared=share.checked;if(!(await saveDay(next)))share.checked=current().shared};body.append(control,e('p','기본값은 비공개예요. 공유를 끄면 담당 치료사는 이 날짜를 더 이상 볼 수 없어요.','lp-sub'))}
+   if(!therapist){
+     const top=e('div',undefined,'lp-controls lp-mode-controls');const toggle=b(full?'간편 모드':'자세히 보기',()=>{full=!full;draw()});toggle.setAttribute('aria-pressed',String(full));top.append(e('strong',full?'자세히 기록':'간편 기록'),toggle);
+     if(d.focusIds?.length)top.append(b(goalsOnly?'전체 시간표 보기':'핵심 목표만 보기',()=>{goalsOnly=!goalsOnly;draw()}));
+     if(date===dateKey())top.append(b('하루 돌아보기 / 일기',()=>{const rv=body.querySelector('.lp-review');if(rv){rv.open=true;rv.scrollIntoView({block:'start',behavior:'smooth'})}}));
+     body.append(top,e('p',full?'모든 기록 방법을 펼쳐 보여요.':'계획대로 했다면 체크, 달랐다면 선택. 기록한 활동은 간단히 접어서 보여요.','lp-sub'));
+   }
    if(d.rows.length){
     const head=e('div',undefined,'lp-day-head');head.append(e('strong','원래 계획'),e('strong','실제로 한 활동'));body.append(head);
    }
-   d.rows.forEach(row=>{
+   const visibleRows=!therapist&&goalsOnly&&d.focusIds?.length?d.rows.filter(r=>d.focusIds.includes(r.id)):d.rows;
+   if(visibleRows.length!==d.rows.length)body.append(e('p','핵심 목표 '+visibleRows.length+'개만 표시 중 · 나머지 활동은 전체 시간표에서 볼 수 있어요.','lp-sub'));
+   visibleRows.forEach(row=>{
     const r=d.records[row.id],card=e('article',undefined,'lp-row lp-plan-row');
     const planned=e('div',undefined,'lp-plan-side'),actual=e('div',undefined,'lp-actual-side');
     planned.append(e('strong',row.time,'lp-plan-time'),e('h4',row.name+(row.optional?' (선택)':'')));
-    if(!therapist&&onDiary&&date===dateKey()&&/일기|일단\s*써봄/.test(row.name))planned.append(b('일기 쓰러 가기',()=>onDiary(diaryChoices(current()))));
+    if(d.focusIds?.includes(row.id)){card.classList.add('lp-goal-row');planned.append(e('span','핵심 목표','lp-goal-tag'))}
+    if(!therapist&&onDiary&&date===dateKey()&&/일기|일단\s*써봄/.test(row.name))planned.append(b('일기 쓰러 가기',()=>openDiary(current())));
+    if(!therapist&&!full&&r){
+     card.classList.add('lp-compact-row');
+     const line=e('span',labelStatus(r),'lp-chip');line.style.background=colors[r.status];actual.append(line);
+     if(textActual(r))actual.append(e('p','실제: '+textActual(r),'lp-sub lp-actual-text'));
+     actual.append(b('기록 수정',()=>editor(row,r)));
+     card.append(planned,actual);body.append(card);return;
+    }
     if(!therapist){
      const check=input('checkbox');check.checked=r?.status==='done';
      check.setAttribute('aria-label',row.name+' 계획대로 했어요');
@@ -105,7 +133,7 @@ export async function mountLifePlanner(root,{role,students=[],api,toast,onAvaila
       else if(selected==='custom')editor(row,r,{status:'changed',actualName:'',actualTime:r?.actualTime||row.time});
       else if(selected.startsWith('activity:'))editor(row,r,{status:'changed',actualName:selected.slice(9),actualTime:r?.actualTime||row.time});
      };
-     tools.append(choice,b('직접 쓰기',()=>editor(row,r,{status:'changed',actualName:'',actualTime:r?.actualTime||row.time})));
+     tools.append(choice);if(full)tools.append(b('직접 쓰기',()=>editor(row,r,{status:'changed',actualName:'',actualTime:r?.actualTime||row.time})));
      if(r)tools.append(b('기록 수정',()=>editor(row,r)));
      actual.append(tools);
     }
@@ -113,6 +141,8 @@ export async function mountLifePlanner(root,{role,students=[],api,toast,onAvaila
    });
    body.append(e('h3','계획에 없던 활동'));if(!d.extras.length)body.append(e('p','추가 활동이 없어요.','lp-sub'));d.extras.slice().sort((a,b)=>a.actualTime.localeCompare(b.actualTime)).forEach(r=>{const row=e('article',undefined,'lp-row');row.append(e('strong',r.actualTime||'시간 미기록'));const inner=e('div');inner.append(e('h4',r.actualName),e('p',r.memo,'lp-sub'));if(!therapist)inner.append(b('수정',()=>editor(null,r)));row.append(inner);body.append(row)});if(!therapist)body.append(b('＋ 활동 추가',()=>editor(null,null),'button'));
    reflection(d);
+   if(!therapist){const share=input('checkbox');share.checked=d.shared;const control=field('이 날짜 기록을 담당 치료사에게 공유',share);share.onchange=async()=>{let next=clone(current());next.shared=share.checked;if(!(await saveDay(next)))share.checked=current().shared};const box=e('section',undefined,'lp-sharing');box.append(control,e('p','기본값은 비공개예요. 공유를 끄면 담당 치료사는 이 날짜를 더 이상 볼 수 없어요.','lp-sub'));body.append(box)}
+
  }
  function editor(row,r,preset={}){if(busy||root.querySelector('.lp-dialog[open]'))return;root.querySelectorAll('.lp-dialog:not([open])').forEach(n=>n.remove());const dlg=e('dialog',undefined,'lp-dialog'),form=e('form',undefined,'form');const closeDialog=()=>{if(dlg.open)dlg.close();dlg.remove()};form.append(e('h3',row?'오늘 어떻게 했나요?':'새로운 활동 추가'));if(row)form.append(e('p','원래 계획: '+row.time+' '+row.name));
    const select=e('select');if(row){for(const [value,label] of Object.entries(statuses)){let o=e('option',label);o.value=value;select.append(o)}select.value=preset.status||r?.status||'changed';form.append(field('기록 방식',select))}
@@ -128,7 +158,15 @@ export async function mountLifePlanner(root,{role,students=[],api,toast,onAvaila
    const display=root.querySelector('[data-lp-timer]');if(display){display.textContent=String(Math.floor(timer.left/60)).padStart(2,'0')+':'+String(timer.left%60).padStart(2,'0');const toggle=root.querySelector('[data-lp-toggle]');if(toggle)toggle.textContent=timer.until?'잠시 멈추기':timer.left?'시작':'다시 시작';const msg=root.querySelector('[data-lp-timer-msg]');if(msg)msg.textContent=timer.left?'끝나도 자동으로 체크하지 않아요.':'시간이 다 됐어요. 계속할지 쉴지 내가 정해요.'}}
  function projectCard(d){
    const card=e('section',undefined,'lp-project');card.append(e('div','MY DAY  /  생활 프로젝트','lp-code-label'),e('h3','오늘의 프로젝트'));
-   const steps=e('div',undefined,'lp-steps');for(const x of ['PLAN 계획','RUN 실행','REVIEW 돌아보기','UPDATE 다음 시도'])steps.append(e('span',x));card.append(steps);
+   const yesterday=days.get(add(date,-1)),past=yesterday?.review,previous=reviewOptions.strategy[past?.strategy];
+   if(previous){const prior=yesterday.rows.find(r=>r.id===past.focusId);const suggestion=e('div',undefined,'lp-rule');suggestion.append(e('strong','어제 내가 선택한 전략'),e('p',(prior?prior.name+' 할 때 → ':'')+previous));card.append(suggestion)}
+   const goals=e('details',undefined,'lp-goals');goals.open=goalOpen;goals.ontoggle=()=>{goalOpen=goals.open};const selected=new Set(d.focusIds||[]),selectedNames=d.rows.filter(r=>selected.has(r.id)).map(r=>r.name);
+   goals.append(e('summary',selectedNames.length?'PLAN · 핵심 목표 수정 ('+selectedNames.length+'개)':'PLAN · 오늘 핵심 목표 고르기 (선택)'));
+   if(selectedNames.length)card.append(e('p','오늘 핵심: '+selectedNames.join(' · '),'lp-goal-line'));
+   goals.append(e('p','가장 신경 써 보고 싶은 활동만 최대 3개 골라요. 선택하지 않아도 괜찮아요.','lp-sub'));
+   const opts=e('div',undefined,'lp-goal-options'),count=e('p','선택 '+selected.size+' / 최대 3개','lp-sub');count.setAttribute('role','status');
+   for(const row of d.rows){const check=input('checkbox');check.checked=selected.has(row.id);check.setAttribute('aria-label','핵심 목표 '+row.name+' '+row.time);check.onchange=()=>{if(check.checked&&selected.size>=3){check.checked=false;count.textContent='최대 3개까지 골라요. 다른 목표를 먼저 해제해 주세요.';return}if(check.checked)selected.add(row.id);else selected.delete(row.id);count.textContent='선택 '+selected.size+' / 최대 3개'};opts.append(field(row.time+' '+row.name,check))}
+   goals.append(opts,count,b('핵심 목표 저장',async()=>{const next=clone(current());next.focusIds=[...selected];goalOpen=false;if(await saveDay(next))goalOpen=false;else goalOpen=true},'button'));card.append(goals);
    const now=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date()),ordered=d.rows.slice().sort((a,b)=>a.time.localeCompare(b.time)),next=ordered.find(x=>x.time>now),active=ordered.filter(x=>x.time<=now).at(-1);
    if(active)card.append(e('p','지금 시간대 계획: '+active.time+' '+active.name,'lp-project-now'));
    if(next)card.append(e('p','다음 계획: '+next.time+' '+next.name,'lp-sub'));
@@ -142,6 +180,15 @@ export async function mountLifePlanner(root,{role,students=[],api,toast,onAvaila
    if(onCoding)card.append(b('코딩 실험실 열기',()=>onCoding()));
    body.append(card);showTimer()
  }
+ function openDiary(d){
+   if(!onDiary||date!==dateKey())return;
+   const rev=d.review||{},suggestions=[];
+   if(rev.focusId){const plan=d.rows.find(r=>r.id===rev.focusId);if(plan)suggestions.push('돌아본 활동: '+plan.name)}
+   if(reviewOptions.reason[rev.reason])suggestions.push('그때 상황: '+reviewOptions.reason[rev.reason]);
+   if(reviewOptions.feeling[rev.feeling])suggestions.push('느낌: '+reviewOptions.feeling[rev.feeling]);
+   if(reviewOptions.strategy[rev.strategy])suggestions.push('다음 시도: '+reviewOptions.strategy[rev.strategy]);
+   onDiary(diaryChoices(d),suggestions)
+ }
  function reflection(d){
    const rev=d.review||{};
    if(therapist){if(!Object.values(rev).some(Boolean))return;const box=e('section',undefined,'lp-review');box.append(e('h3','학생의 돌아보기'));const plan=d.rows.find(x=>x.id===rev.focusId);if(plan)box.append(e('p','돌아본 활동: '+plan.name));for(const [k,label] of Object.entries({reason:'상황',feeling:'느낌',strategy:'다음 시도'}))if(reviewOptions[k][rev[k]])box.append(e('p',label+': '+reviewOptions[k][rev[k]]));body.append(box);return}
@@ -152,7 +199,9 @@ export async function mountLifePlanner(root,{role,students=[],api,toast,onAvaila
    const preview=e('p','','lp-rule');const previewRule=()=>{const activity=choices.focusId[draft.focusId],strategy=choices.strategy[draft.strategy];preview.hidden=!strategy;preview.textContent=strategy?'IF '+(activity?activity+' 할 때':'다시 시작할 때')+' → THEN '+strategy:''};
    for(const k of Object.keys(labels)){const sel=optionSelect(choices[k],draft[k]);sel.onchange=()=>{draft[k]=sel.value;previewRule()};box.append(field(labels[k],sel))}
    box.append(preview);previewRule();
-   box.append(b('돌아보기 저장',async()=>{const next=clone(current());next.review=Object.fromEntries(Object.keys(labels).map(k=>[k,draft[k]||'']));reviewOpen=true;if(await saveDay(next)){draft=clone(next.review);reviewOpen=true}},'button'));
+   const save=async(toDiary=false)=>{const next=clone(current());const values=Object.fromEntries(Object.keys(labels).map(k=>[k,draft[k]||'']));const had=Object.values(next.review||{}).some(Boolean),has=Object.values(values).some(Boolean);
+   if(!had&&!has&&toDiary){openDiary(next);return}next.review=values;reviewOpen=true;if(await saveDay(next)){draft=clone(next.review);reviewOpen=true;if(toDiary)openDiary(next)}};
+   const action=e('div',undefined,'lp-controls');action.append(b('돌아보기 저장',()=>save(),'button'));if(onDiary&&date===dateKey())action.append(b('저장하고 일기 이어 쓰기',()=>save(true)));box.append(action);
    body.append(box);
  }
  function weeklySummary(){
@@ -165,7 +214,7 @@ export async function mountLifePlanner(root,{role,students=[],api,toast,onAvaila
    const last=available.filter(d=>reviewOptions.strategy[d.review?.strategy]).at(-1);if(last)box.append(e('p','최근 선택한 다음 시도: '+reviewOptions.strategy[last.review.strategy],'lp-rule'));
    body.append(box)
  }
- function weekly(){weeklySummary();const dates=week(date),scroll=e('div',undefined,'lp-week-scroll'),table=e('table'),head=e('tr');head.append(e('th','계획 시간 · 활동'));dates.forEach(x=>head.append(e('th',dow(x)+' '+x.slice(8))));table.append(head);const all=new Map(),rk=r=>JSON.stringify([r.id,r.name,r.time,r.optional]);dates.forEach(x=>{(days.get(x)?.rows||(therapist?[]:rows)).forEach(row=>all.set(rk(row),row))});
-   for(const row of [...all.values()].sort((a,b)=>a.time.localeCompare(b.time))){const tr=e('tr');tr.append(e('th',row.time+' '+row.name+(row.optional?' (선택)':'')));for(const x of dates){const d=days.get(x),plan=(d?.rows||(therapist?[]:rows)).find(a=>rk(a)===rk(row)),r=plan?d?.records[row.id]:null;const cell=e('td');if(r)cell.style.background=colors[r.status];const tap=b(r?symbols[r.status]:plan?'·':'—',()=>{mode='day';selectDate(x)});tap.title=r?textActual(r):'기록 확인';tap.setAttribute('aria-label',x+' '+row.name+' '+labelStatus(r));cell.append(tap);tr.append(cell)}table.append(tr)}scroll.append(table);body.append(scroll,e('p','✓ 계획대로 · ↔ 시간 변경 · ↺ 활동 변경 · ◐ 조금 함 · – 쉬었어요 · ? 시간 미기록 · · 미기록','lp-sub'));dates.forEach(x=>{const count=days.get(x)?.extras.length||0;if(count)body.append(b(dow(x)+' 추가 활동 '+count+'개',()=>{mode='day';selectDate(x)}))});if(therapist&&!all.size)body.append(e('p','이번 주에 학생이 공유한 기록이 없어요.'))}
+ function weekly(){weeklySummary();const dates=week(date),scroll=e('div',undefined,'lp-week-scroll'),table=e('table'),head=e('tr');head.append(e('th','계획 시간 · 활동'));dates.forEach(x=>head.append(e('th',dow(x)+' '+x.slice(8))));table.append(head);const all=new Map(),rk=r=>JSON.stringify([r.id,r.name,r.time,r.optional]);dates.forEach(x=>{(days.get(x)?.rows||(therapist?[]:planFor(x))).forEach(row=>all.set(rk(row),row))});
+   for(const row of [...all.values()].sort((a,b)=>a.time.localeCompare(b.time))){const tr=e('tr');tr.append(e('th',row.time+' '+row.name+(row.optional?' (선택)':'')));for(const x of dates){const d=days.get(x),plan=(d?.rows||(therapist?[]:planFor(x))).find(a=>rk(a)===rk(row)),r=plan?d?.records[row.id]:null;const cell=e('td');if(r)cell.style.background=colors[r.status];const tap=b(r?symbols[r.status]:plan?'·':'—',()=>{mode='day';selectDate(x)});tap.title=r?textActual(r):'기록 확인';tap.setAttribute('aria-label',x+' '+row.name+' '+labelStatus(r));cell.append(tap);tr.append(cell)}table.append(tr)}scroll.append(table);body.append(scroll,e('p','✓ 계획대로 · ↔ 시간 변경 · ↺ 활동 변경 · ◐ 조금 함 · – 쉬었어요 · ? 시간 미기록 · · 미기록','lp-sub'));dates.forEach(x=>{const count=days.get(x)?.extras.length||0;if(count)body.append(b(dow(x)+' 추가 활동 '+count+'개',()=>{mode='day';selectDate(x)}))});if(therapist&&!all.size)body.append(e('p','이번 주에 학생이 공유한 기록이 없어요.'))}
  await refresh();
 }

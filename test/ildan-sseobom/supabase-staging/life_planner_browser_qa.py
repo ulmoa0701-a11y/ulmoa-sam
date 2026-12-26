@@ -11,7 +11,7 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path == '/qa-harness':
             html = '''<!doctype html><html lang="ko"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/life-planner.css"><main id="root"></main><script type="module">
 import {mountLifePlanner} from '/life-planner.mjs';
-let state={rows:[{id:'p1',time:'09:00',name:'기상',optional:false},{id:'p2',time:'11:00',name:'공부',optional:false},{id:'p3',time:'16:00',name:'운동',optional:false},{id:'p4',time:'21:00',name:'일기 쓰기',optional:false}], days:{}, revision:1, enabled:true};
+let state={rows:[{id:'p1',time:'09:00',name:'기상',optional:false},{id:'p2',time:'11:00',name:'공부',optional:false},{id:'p3',time:'16:00',name:'운동',optional:false},{id:'p4',time:'21:00',name:'일기 쓰기',optional:false}], days:{}, weekdays:{}, revision:1, enabled:true};
 const copy=x=>JSON.parse(JSON.stringify(x));
 window.state=state;
 const api=async(path,opts={})=>{
@@ -19,19 +19,20 @@ const api=async(path,opts={})=>{
    const b=opts.body;
    if(window.failNext){window.failNext=false;throw new Error('모의 연결 오류')}
    if(path==='practice-planner-day'){const revision=b.revision+1;state.days[b.day]={day:b.day,...copy(b.data),revision,shared:b.shared};return {revision,shared:b.shared}}
-   if(path==='practice-planner-template'){state.rows=copy(b.rows);return {revision:++state.revision}}
+   if(path==='practice-planner-template'){state.rows=copy(b.rows);state.weekdays=copy(b.weekdays||{});return {revision:++state.revision}}
    if(path==='practice-planner-enable'){state.enabled=b.enabled;return {enabled:b.enabled}}
  }
  const params=new URLSearchParams(path.split('?')[1]); const teacher=params.has('studentId');
- return {enabled:state.enabled,rows:teacher?[]:copy(state.rows),templateRevision:state.revision,days:Object.values(state.days).filter(r=>r.day>=params.get('from')&&r.day<=params.get('to')&&(!teacher||r.shared)).map(copy)};
+ return {enabled:state.enabled,rows:teacher?[]:copy(state.rows),weekdays:teacher?{}:copy(state.weekdays),templateRevision:state.revision,days:Object.values(state.days).filter(r=>r.day>=params.get('from')&&r.day<=params.get('to')&&(!teacher||r.shared)).map(copy)};
 };
-window.remount=role=>mountLifePlanner(document.querySelector('#root'),{role,students:[{id:'s1',nickname:'가상 학생'}],api,toast:()=>{},onDiary:choices=>{window.diaryOpened=true;window.diaryChoices=choices},onCoding:()=>{window.codingOpened=true}});
+window.remount=role=>mountLifePlanner(document.querySelector('#root'),{role,students:[{id:'s1',nickname:'가상 학생'}],api,toast:()=>{},onDiary:(choices,review)=>{window.diaryOpened=true;window.diaryChoices=choices;window.diaryReview=review},onCoding:()=>{window.codingOpened=true}});
 await window.remount('student');
 </script></html>'''
             self.send_response(200);self.send_header("Content-Type","text/html; charset=utf-8");self.end_headers();self.wfile.write(html.encode());return
         super().do_GET()
 
 def check(page):
+    page.clock.set_fixed_time(__import__("datetime").datetime(2026,12,28,3,0,tzinfo=__import__("datetime").timezone.utc))
     page.goto(url)
     expect(page.get_by_role("heading",name="나의 생활계획표")).to_be_visible()
     expect(page.get_by_role("heading",name="기상",exact=True)).to_be_visible()
@@ -50,7 +51,29 @@ def check(page):
     page.get_by_role("button",name="코딩 실험실 열기").click()
     assert page.evaluate("window.codingOpened === true")
 
+    # The previous Sunday must load even on a Monday.
+    page.evaluate("""()=>{window.state.days['2026-12-27']={day:'2026-12-27',rows:window.state.rows,records:{},extras:[],review:{focusId:'p2',strategy:'prepare'},revision:1,shared:false};return window.remount('student')}""")
+    expect(page.get_by_text("어제 내가 선택한 전략")).to_be_visible()
+    expect(page.get_by_text("공부 할 때 → 필요한 물건 먼저 준비하기")).to_be_visible()
+    page.get_by_text("PLAN · 오늘 핵심 목표 고르기 (선택)",exact=True).click()
+    for label in ["핵심 목표 기상 09:00","핵심 목표 공부 11:00","핵심 목표 운동 16:00"]:
+        page.get_by_label(label,exact=True).check()
+    page.get_by_label("핵심 목표 일기 쓰기 21:00",exact=True).click()
+    expect(page.get_by_label("핵심 목표 일기 쓰기 21:00",exact=True)).not_to_be_checked()
+    page.get_by_role("button",name="핵심 목표 저장",exact=True).click()
+    expect(page.get_by_text("오늘 핵심: 기상 · 공부 · 운동")).to_be_visible()
+    assert page.evaluate("window.state.days['2026-12-28'].focusIds.length===3")
+    page.get_by_role("button",name="핵심 목표만 보기").click()
+    expect(page.get_by_role("heading",name="일기 쓰기",exact=True)).to_have_count(0)
+    page.get_by_role("button",name="전체 시간표 보기").click()
+    expect(page.get_by_role("heading",name="일기 쓰기",exact=True)).to_be_visible()
+    # Quick mode compresses recorded rows without changing row order.
+    page.get_by_label("기상 계획대로 했어요",exact=True).click()
+    expect(page.locator(".lp-compact-row").filter(has=page.get_by_role("heading",name="기상",exact=True))).to_be_visible()
+    page.get_by_role("button",name="자세히 보기",exact=True).click()
+    expect(page.get_by_label("기상 계획대로 했어요",exact=True)).to_be_checked()
     expect(page.get_by_text("실제로 한 활동",exact=True)).to_be_visible()
+
     wake=page.get_by_label("기상 계획대로 했어요",exact=True)
     wake.check()
     expect(page.get_by_text("서버에 저장했어요.")).to_be_visible()
@@ -104,7 +127,8 @@ def check(page):
     page.get_by_label("그때 어떤 상황이었어?").select_option("changed")
     page.get_by_label("다음에는 어떻게 해 볼까?").select_option("small")
     expect(page.get_by_text("IF 11:00 공부 할 때 → THEN 5분만 먼저 해 보기")).to_be_visible()
-    page.get_by_role("button",name="돌아보기 저장").click()
+    page.get_by_role("button",name="저장하고 일기 이어 쓰기").click()
+    page.wait_for_function("window.diaryReview?.includes('다음 시도: 5분만 먼저 해 보기')")
     expect(page.get_by_text("서버에 저장했어요.")).to_be_visible()
     day=page.locator("input[type=date]").input_value()
     assert page.evaluate("d=>window.state.days[d].review.strategy==='small'",day)
@@ -112,6 +136,14 @@ def check(page):
     page.locator("textarea").fill("10:00 일어나기\n14:00 공부 (선택)")
     page.get_by_role("button",name="기본 계획 저장").click()
     expect(page.get_by_role("heading",name="기상",exact=True)).to_be_visible()
+    page.get_by_role("button",name="›",exact=True).click()
+    expect(page.get_by_role("heading",name="일어나기",exact=True)).to_be_visible()
+    page.get_by_role("button",name="기본 계획 수정").click()
+    page.get_by_label("계획 적용 요일").select_option("2")
+    page.locator("textarea").fill("10:30 코딩\n16:00 산책")
+    page.get_by_role("button",name="기본 계획 저장").click()
+    expect(page.get_by_role("heading",name="코딩",exact=True)).to_be_visible()
+    assert page.evaluate("window.state.rows[0].name==='일어나기' && window.state.weekdays['2'][0].name==='코딩'")
     page.get_by_role("button",name="›",exact=True).click()
     expect(page.get_by_role("heading",name="일어나기",exact=True)).to_be_visible()
     page.locator("input[type=date]").fill(day)
@@ -129,6 +161,7 @@ def check(page):
     expect(page.get_by_text("실제: 14:00 · 공부")).to_be_visible()
     assert page.get_by_role("button",name="기록 수정").count()==0
     expect(page.get_by_text("다음 시도: 5분만 먼저 해 보기",exact=True)).to_be_visible()
+    expect(page.get_by_text("학생이 고른 핵심 목표: 기상 · 공부 · 운동")).to_be_visible()
     page.get_by_role("button",name="주간 시간표").click()
     expect(page.get_by_role("heading",name="공유된 기록 요약")).to_be_visible()
     page.evaluate("window.remount('student')")

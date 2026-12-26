@@ -1,6 +1,6 @@
 // No direct table access from clients. Reuse verified JWT, assignment checks,
 // existing encrypted practice payload helpers and the sandbox-only gate.
-import {dateOK,validateRows,validateDay} from './planner-contract.mjs';
+import {dateOK,validateRows,validateDay,validateWeekdays} from './planner-contract.mjs';
 export async function practicePlanner({apiName,request,admin,member,uid,send,body,seal,open,checkStudent}:any){
  const url=new URL(request.url),role=member.role;
  if(!['student','therapist'].includes(role))return send({error:'학생과 담당 치료사만 사용할 수 있어요.'},403);
@@ -33,14 +33,14 @@ export async function practicePlanner({apiName,request,admin,member,uid,send,bod
    if(role==='therapist')q=q.eq('shared_with',uid);
    const {data,error}=await q;if(error)throw Error('PLANNER_READ_FAILED');
    const days=await Promise.all((data||[]).map(async (r:any)=>({day:r.day,...await open(r.private_nonce,r.private_ciphertext),shared:r.shared_with===therapistId,revision:r.revision})));
-   const rows=role==='student'?(await open(settings.template_nonce,settings.template_ciphertext)).rows:[];
-   return send({enabled:true,days,rows,templateRevision:role==='student'?settings.revision:0});
+   const template=role==='student'?await open(settings.template_nonce,settings.template_ciphertext):{rows:[],weekdays:{}};
+   return send({enabled:true,days,rows:template.rows,weekdays:template.weekdays??{},templateRevision:role==='student'?settings.revision:0});
  }
  if(!enabled||role!=='student')return send({error:'학생이 활성화된 생활계획표에서만 기록할 수 있어요.'},403);
  if(apiName==='practice-planner-template'&&post){
-   let rows;try{rows=validateRows(b.rows)}catch(e){return send({error:(e as Error).message},400)}
+   let rows,weekdays;try{rows=validateRows(b.rows);weekdays=Object.hasOwn(b,'weekdays')?validateWeekdays(b.weekdays):(await open(settings.template_nonce,settings.template_ciphertext)).weekdays??{}}catch(e){return send({error:(e as Error).message},400)}
    if(b.revision!==settings.revision)return send({error:'다른 기기에서 계획이 바뀌었어요. 새로고침 후 다시 수정해 주세요.'},409);
-   const enc=await seal({rows});
+   const enc=await seal({rows,weekdays});
    const {data,error}=await admin.from(settingsTable).update({template_nonce:enc.nonce,template_ciphertext:enc.ciphertext,revision:settings.revision+1,updated_at:new Date().toISOString()}).eq('student_id',uid).eq('revision',settings.revision).select('revision').maybeSingle();
    if(error||!data)return send({error:'저장 충돌이 발생했어요. 다시 확인해 주세요.'},409);
    return send({revision:data.revision});
@@ -52,7 +52,7 @@ export async function practicePlanner({apiName,request,admin,member,uid,send,bod
    if(oe)throw Error('PLANNER_DAY_READ_FAILED');
    if((old?.revision||0)!==b.revision)return send({error:'다른 기기에서 기록이 바뀌었어요. 새로고침 후 다시 기록해 주세요.'},409);
    // Old cached clients do not send the optional review; keep it intact.
-   if(old&&!Object.hasOwn(b.data,'review')){const previous=await open(old.private_nonce,old.private_ciphertext);if(previous.review){try{day=validateDay({...day,review:previous.review})}catch(e){return send({error:'기존 돌아보기를 보존하려면 새로고침해 주세요.'},409)}}}
+   if(old&&(!Object.hasOwn(b.data,'review')||!Object.hasOwn(b.data,'focusIds'))){const previous=await open(old.private_nonce,old.private_ciphertext);const prior={...(!Object.hasOwn(b.data,'review')&&previous.review?{review:previous.review}:{}),...(!Object.hasOwn(b.data,'focusIds')&&previous.focusIds?{focusIds:previous.focusIds}:{})};try{day=validateDay({...day,...prior})}catch(e){return send({error:'기존 돌아보기와 목표를 보존하려면 새로고침해 주세요.'},409)} }
    const enc=await seal(day);const values={private_nonce:enc.nonce,private_ciphertext:enc.ciphertext,shared_with:b.shared?therapistId:null,revision:b.revision+1,updated_at:new Date().toISOString()};
    let result=old?await admin.from(daysTable).update(values).eq('student_id',uid).eq('day',b.day).eq('revision',b.revision).select('revision').maybeSingle():await admin.from(daysTable).insert({student_id:uid,day:b.day,...values}).select('revision').maybeSingle();
    if(result.error||!result.data)return send({error:'저장 충돌이 발생했어요. 다시 확인해 주세요.'},409);
