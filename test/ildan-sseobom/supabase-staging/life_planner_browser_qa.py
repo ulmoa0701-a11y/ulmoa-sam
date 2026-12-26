@@ -25,7 +25,7 @@ const api=async(path,opts={})=>{
  const params=new URLSearchParams(path.split('?')[1]); const teacher=params.has('studentId');
  return {enabled:state.enabled,rows:teacher?[]:copy(state.rows),templateRevision:state.revision,days:Object.values(state.days).filter(r=>r.day>=params.get('from')&&r.day<=params.get('to')&&(!teacher||r.shared)).map(copy)};
 };
-window.remount=role=>mountLifePlanner(document.querySelector('#root'),{role,students:[{id:'s1',nickname:'가상 학생'}],api,toast:()=>{},onDiary:()=>{window.diaryOpened=true}});
+window.remount=role=>mountLifePlanner(document.querySelector('#root'),{role,students:[{id:'s1',nickname:'가상 학생'}],api,toast:()=>{},onDiary:choices=>{window.diaryOpened=true;window.diaryChoices=choices},onCoding:()=>{window.codingOpened=true}});
 await window.remount('student');
 </script></html>'''
             self.send_response(200);self.send_header("Content-Type","text/html; charset=utf-8");self.end_headers();self.wfile.write(html.encode());return
@@ -38,6 +38,18 @@ def check(page):
     page.get_by_role("button",name="일기 쓰러 가기").click()
     assert page.evaluate("window.diaryOpened === true")
     expect(page.get_by_text("원래 계획",exact=True)).to_be_visible()
+    expect(page.get_by_role("heading",name="오늘의 프로젝트")).to_be_visible()
+    page.get_by_text("작게 시작하기 · 타이머 (선택)",exact=True).click()
+    page.get_by_label("집중 시간").select_option("10")
+    expect(page.locator("[data-lp-timer]")).to_have_text("10:00")
+    page.get_by_role("button",name="시작",exact=True).click()
+    page.get_by_role("button",name="잠시 멈추기").click()
+    page.get_by_role("button",name="초기화",exact=True).click()
+    expect(page.locator("[data-lp-timer]")).to_have_text("10:00")
+    assert page.evaluate("Object.keys(window.state.days).length===0")
+    page.get_by_role("button",name="코딩 실험실 열기").click()
+    assert page.evaluate("window.codingOpened === true")
+
     expect(page.get_by_text("실제로 한 활동",exact=True)).to_be_visible()
     wake=page.get_by_label("기상 계획대로 했어요",exact=True)
     wake.check()
@@ -79,7 +91,23 @@ def check(page):
     page.get_by_role("button",name="＋ 활동 추가").click()
     dlg=page.locator("dialog[open]");dlg.get_by_label("실제 시간").fill("18:00");dlg.get_by_label("실제 활동").fill("독서");dlg.get_by_role("button",name="저장",exact=True).click()
     expect(page.get_by_role("heading",name="독서")).to_be_visible()
+    page.get_by_role("button",name="일기 쓰러 가기").click()
+    assert page.evaluate("window.diaryChoices.includes('산책') && window.diaryChoices.includes('독서') && !window.diaryChoices.includes('일기 쓰기')")
+    page.get_by_label("운동 실제 활동 선택",exact=True).select_option("unknown")
+    dlg=page.locator("dialog[open]")
+    expect(dlg.get_by_label("실제 시간")).to_be_hidden()
+    dlg.get_by_label("실제 활동").fill("코딩")
+    dlg.get_by_role("button",name="저장",exact=True).click()
+    expect(page.get_by_text("실제: 시간 미기록 · 코딩")).to_be_visible()
+    page.get_by_text("REVIEW · 하루 돌아보기 (선택)",exact=True).click()
+    page.get_by_label("어떤 활동을 돌아볼까?").select_option("p2")
+    page.get_by_label("그때 어떤 상황이었어?").select_option("changed")
+    page.get_by_label("다음에는 어떻게 해 볼까?").select_option("small")
+    expect(page.get_by_text("IF 11:00 공부 할 때 → THEN 5분만 먼저 해 보기")).to_be_visible()
+    page.get_by_role("button",name="돌아보기 저장").click()
+    expect(page.get_by_text("서버에 저장했어요.")).to_be_visible()
     day=page.locator("input[type=date]").input_value()
+    assert page.evaluate("d=>window.state.days[d].review.strategy==='small'",day)
     page.get_by_role("button",name="기본 계획 수정").click()
     page.locator("textarea").fill("10:00 일어나기\n14:00 공부 (선택)")
     page.get_by_role("button",name="기본 계획 저장").click()
@@ -90,6 +118,8 @@ def check(page):
     expect(page.get_by_role("heading",name="기상",exact=True)).to_be_visible()
     page.get_by_role("button",name="주간 시간표").click()
     expect(page.locator(".lp-week-scroll table")).to_be_visible()
+    expect(page.get_by_role("heading",name="나만의 프로젝트 로그")).to_be_visible()
+    expect(page.get_by_text("최근 선택한 다음 시도: 5분만 먼저 해 보기")).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+2"), "page overflows"
     page.get_by_role("button",name="오늘 기록").click()
     page.get_by_label("이 날짜 기록을 담당 치료사에게 공유").check()
@@ -98,6 +128,9 @@ def check(page):
     page.get_by_label("담당 학생").select_option("s1")
     expect(page.get_by_text("실제: 14:00 · 공부")).to_be_visible()
     assert page.get_by_role("button",name="기록 수정").count()==0
+    expect(page.get_by_text("다음 시도: 5분만 먼저 해 보기",exact=True)).to_be_visible()
+    page.get_by_role("button",name="주간 시간표").click()
+    expect(page.get_by_role("heading",name="공유된 기록 요약")).to_be_visible()
     page.evaluate("window.remount('student')")
     page.get_by_label("이 날짜 기록을 담당 치료사에게 공유").uncheck()
     expect(page.get_by_text("서버에 저장했어요.")).to_be_visible()

@@ -11,3 +11,19 @@ const admin=db(),seal=async v=>({nonce:'mock',ciphertext:JSON.stringify(v)}),ope
 const call=(role,uid,path,b,assigned='t1')=>practicePlanner({apiName:path.split('?')[0],request:new Request('https://test.invalid/'+path,{method:b?'POST':'GET'}),admin,uid,member:{role,therapist_id:assigned},send:(payload,status=200)=>({status,...payload}),body:async()=>b,seal,open,checkStudent:async (db,s,t)=>s==='s1'&&t==='t1'});
 const query='practice-planner?from=2026-12-21&to=2026-12-27';
 test('access, activation, private records, explicit sharing, revocation, revision conflict',async()=>{assert.equal((await call('parent','p1',query)).status,403);assert.equal((await call('therapist','t2',query+'&studentId=s1')).status,403);assert.equal((await call('student','s1',query)).enabled,false);assert.equal((await call('therapist','t1','practice-planner-enable',{studentId:'s1',enabled:true,rows:sample})).enabled,true);assert.equal((await call('student','s1',query)).rows.length,2);const data={rows:sample,records:{p1:{status:'moved',actualTime:'14:00',actualName:'공부'}},extras:[]};const first=await call('student','s1','practice-planner-day',{day:'2026-12-25',revision:0,shared:false,data});assert.equal(first.revision,1);assert.equal((await call('therapist','t1',query+'&studentId=s1')).days.length,0);assert.equal((await call('student','s1',query)).days[0].records.p1.actualTime,'14:00');const second=await call('student','s1','practice-planner-day',{day:'2026-12-25',revision:1,shared:true,data});assert.equal(second.revision,2);assert.equal((await call('therapist','t1',query+'&studentId=s1')).days.length,1);assert.equal((await call('student','s1','practice-planner-day',{day:'2026-12-25',revision:1,shared:true,data})).status,409);await call('student','s1','practice-planner-day',{day:'2026-12-25',revision:2,shared:false,data});assert.equal((await call('therapist','t1',query+'&studentId=s1')).days.length,0);assert.equal((await call('therapist','t1','practice-planner-day',{studentId:'s1',day:'2026-12-25',revision:3,shared:true,data})).status,403);});
+test('optional review, unknown time, bounded choices',()=>{
+ const raw={rows:sample,records:{p1:{status:'unknown',actualTime:'',actualName:'코딩'}},extras:[{id:'extra',actualTime:'',actualName:'독서'}],review:{focusId:'p1',reason:'changed',strategy:'small',feeling:'mixed'}};
+ const d=validateDay(raw);assert.equal(d.records.p1.actualTime,'');assert.equal(d.extras[0].actualTime,'');assert.equal(d.review.strategy,'small');
+ assert.throws(()=>validateDay({...raw,review:{strategy:'invalid'}}));assert.throws(()=>validateDay({...raw,review:{focusId:'not-a-plan'}}));assert.throws(()=>validateDay({...raw,review:{privateText:'no'}}));
+ assert(!Object.hasOwn(validateDay({rows:sample,records:{},extras:[]}),'review'));
+});
+test('review is private, shared only explicitly, and retained by a legacy save',async()=>{
+ const data={rows:sample,records:{p1:{status:'unknown',actualTime:'',actualName:'코딩'}},extras:[],review:{focusId:'p1',strategy:'small'}};
+ const day='2026-12-26';assert.equal((await call('student','s1','practice-planner-day',{day,revision:0,shared:false,data})).revision,1);
+ assert(!(await call('therapist','t1',query+'&studentId=s1')).days.some(d=>d.day===day));
+ const {review,...legacy}=data;assert.equal((await call('student','s1','practice-planner-day',{day,revision:1,shared:true,data:legacy})).revision,2);
+ assert.equal((await call('therapist','t1',query+'&studentId=s1')).days.find(d=>d.day===day).review.strategy,'small');
+ assert.equal((await call('student','s1','practice-planner-day',{day,revision:2,shared:false,data:{...legacy,review:{}}})).revision,3);
+ assert(!(await call('therapist','t1',query+'&studentId=s1')).days.some(d=>d.day===day));
+ assert.equal((await call('student','s1',query)).days.find(d=>d.day===day).review.strategy,'');
+});

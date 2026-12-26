@@ -12,8 +12,8 @@ import {mediaWidget,attachPracticePhotos,getPracticePhotos,setPracticePhotos,sav
 import {writtenDay,recordVolume,calendarIndex,monthVolume} from './record-calendar.mjs';
 import {renderWritingCalendar as mountWritingCalendar} from './writing-calendar.mjs';
 import {mountDailyCheckins} from './daily-checkin.mjs';
-import {mountLifePlanner} from './life-planner.mjs';
-const lpCss=document.createElement('link');lpCss.rel='stylesheet';lpCss.href=new URL('./life-planner.css',import.meta.url).href;document.head.append(lpCss);
+import {mountLifePlanner} from './life-planner.mjs?v=20261226-1';
+const lpCss=document.createElement('link');lpCss.rel='stylesheet';lpCss.href=new URL('./life-planner.css?v=20261226-1',import.meta.url).href;document.head.append(lpCss);
 import {feedbackMarkup,installFeedbackActions} from './feedback-ui.mjs';
 import {setupPushPanel} from './push-client.mjs';
 import {setupStudentReminderPanel} from './student-reminders.mjs';
@@ -315,11 +315,22 @@ function activateWorkspace(next){
   el.setAttribute('aria-current',isCurrent?'page':'false');
  });
 }
+function showPlannerDiaryChoices(choices){
+ $('plannerDiaryChoices')?.remove();
+ if(me?.role!=='student'||editingPracticeRecord||!Array.isArray(choices)||!choices.length)return;
+ const panel=$('textPanel'),form=$('entryForm'),note=form?.elements?.note;if(!panel||!note||form.elements.date?.value!==todayLocal())return;
+ const box=document.createElement('section');box.id='plannerDiaryChoices';box.className='lp-diary-choices';
+ const title=document.createElement('strong');title.textContent='오늘 실제로 한 활동, 일기로 이어 쓰기';box.append(title);
+ const msg=document.createElement('p');msg.textContent='활동을 고르면 글쓰기 시작 단어만 추가돼. 직접 바꾸거나 그냥 써도 돼.';box.append(msg);
+ const list=document.createElement('div');list.className='lp-controls';
+ for(const activity of choices.slice(0,6)){const btn=document.createElement('button');btn.type='button';btn.className='button-ghost';btn.textContent=activity;btn.onclick=()=>{if(editingPracticeRecord||form.elements.date?.value!==todayLocal())return;const text=(note.value?'\n':'')+activity+' — ';if(note.value.length+text.length>note.maxLength)return;note.value+=text;note.dispatchEvent(new Event('input',{bubbles:true}));note.focus();btn.disabled=true};list.append(btn)}
+ box.append(list);panel.before(box);
+}
 function initLifePlanner(){
  const root=$('lifePlanner');if(!root||!me||!['student','therapist'].includes(me.role))return;
  const link=document.querySelector('[data-workspace-target="planner"]');
  if(me.role==='student'&&link){link.hidden=true;link.style.display='none';}
- void mountLifePlanner(root,{role:me.role,students,api,toast,onDiary:()=>{activateWorkspace('write');document.querySelector('.workspace-content')?.scrollIntoView({behavior:'smooth',block:'start'});},onAvailability:enabled=>{if(!root.isConnected)return;if(link){link.hidden=!enabled;link.style.display=enabled?'':'none';}if(!enabled&&activeView==='planner')activateWorkspace('write');}});
+ void mountLifePlanner(root,{role:me.role,students,api,toast,onDiary:choices=>{activateWorkspace('write');showPlannerDiaryChoices(choices);document.querySelector('.workspace-content')?.scrollIntoView({behavior:'smooth',block:'start'});},onCoding:()=>{activateWorkspace('coding');document.querySelector('.workspace-content')?.scrollIntoView({behavior:'smooth',block:'start'});},onAvailability:enabled=>{if(!root.isConnected)return;if(link){link.hidden=!enabled;link.style.display=enabled?'':'none';}if(!enabled&&activeView==='planner')activateWorkspace('write');}});
 }
 function bindWorkspace(){
  document.querySelectorAll('[data-workspace-target]').forEach(b=>b.addEventListener('click',()=>{

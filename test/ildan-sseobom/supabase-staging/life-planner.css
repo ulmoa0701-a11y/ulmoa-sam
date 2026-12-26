@@ -31,3 +31,26 @@
  .life-planner .lp-actual-tools select{flex:1 1 100%;font-size:14px}
  .lp-plan-side h4{font-size:15px}
 }
+
+/* Optional project view: same green palette, a restrained coding motif. */
+.lp-project,.lp-review,.lp-diary-choices{border:1px solid #cbdcd1;border-radius:13px;padding:14px;margin:12px 0;background:#f2f7f3;color:#294c3a;min-width:0;overflow-wrap:anywhere}
+.lp-code-label{font:600 12px ui-monospace,monospace;letter-spacing:.035em;color:#52745d}
+.lp-project h3{font-size:20px}
+.lp-steps,.lp-log-list{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.lp-steps span{background:#dcebe0;border-radius:6px;padding:5px 8px;font-size:12px;font-weight:650}
+.lp-project-now{font-weight:700;margin-bottom:5px}
+.lp-focus,.lp-review{line-height:1.6}
+.lp-focus summary,.lp-review summary{cursor:pointer;font-weight:700;min-height:36px;padding:8px 0}
+.lp-clock{font:700 24px ui-monospace,monospace;letter-spacing:.04em;color:#294c3a;white-space:nowrap}
+.lp-review label{display:block;margin:10px 0;font-weight:600}
+.lp-review label span{display:block}
+.lp-review select{width:100%;background:white;color:#294c3a}
+.lp-rule{border-left:3px solid #589672;padding:8px 10px;background:#e5f0e7;border-radius:4px;font-size:14px}
+.lp-rule[hidden]{display:none}
+.lp-log-list button{font-family:ui-monospace,monospace;font-size:12px}
+.lp-log-counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:7px}
+.lp-log-counts div{background:white;border-radius:8px;padding:9px;text-align:center}
+.lp-log-counts strong,.lp-log-counts span{display:block;font-size:13px}
+.lp-log-counts strong{font-size:18px}
+.lp-diary-choices p{font-size:13px;margin:6px 0}
+.lp-diary-choices button{overflow-wrap:anywhere;white-space:normal}
