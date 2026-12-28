@@ -1594,3 +1594,21 @@ Dm(0),Mm(),Promise.all([import("./default.vertex-Cet2a78q.js"),import("./default
  window.__ulmoaGardenZoom={state:()=>({fov:Xf.fov,base,level,scale:levels[level],camera:Xf.name})};
 }
 
+
+// Underground arena shares the existing scene and camera.
+import {installArena} from './cavern-trio-v1.js';
+installArena({R,H,fc,Df,Yf,Xf,Rp,under:__hg5Under,mat:up,
+ phase:()=>__hg5Phase,paused:__hg7UiPaused,release:__hg8ReleaseMovement,
+ shortcut(){
+   ap.classList.remove("show");qp=true;Jp=false;Yp=performance.now();Xp=0;
+   Dm(7);Wp.setEnabled(false);__hg5Under.setEnabled(true);
+   __hg5Phase="underground";Rp.position.copyFrom(__hg5LadderBottom);
+   __hg5Mission("정원 밑 세계 · 저택을 찾아가세요");Vm();
+ },
+ lock(active){
+   const walk=Km,look=qm,act=zm;
+   Km=dt=>{if(!active())walk(dt)};
+   qm=()=>{if(!active())look()};
+   zm=a=>{if(!active())return act(a)};
+ }
+});
