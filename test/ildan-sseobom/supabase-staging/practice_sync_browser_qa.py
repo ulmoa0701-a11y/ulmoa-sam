@@ -20,7 +20,7 @@ def png():
  raw=b''.join(b'\0'+b'\xe1\x93\x65'*24 for _ in range(24))
  def chunk(tag,data):return struct.pack('>I',len(data))+tag+data+struct.pack('>I',zlib.crc32(tag+data)&0xffffffff)
  return b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',24,24,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(raw))+chunk(b'IEND',b'')
-def init(page,role):
+def init(page,role,planner_enabled=False):
  uid=therapist if role=='therapist' else student
  session={'access_token':'fake.browser.qa.jwt','refresh_token':'test','token_type':'bearer','expires_in':3600,'expires_at':int(time.time())+3600,
  'user':{'id':uid,'email':'qa@example.invalid','aud':'authenticated','role':'authenticated','app_metadata':{},'user_metadata':{},'created_at':'2026-10-15T00:00:00Z'}}
@@ -123,6 +123,13 @@ def init(page,role):
   if method=='GET' and 'token=expired' in route.request.url:route.fulfill(status=403,headers=headers,body='expired');return
   if method=='GET':route.fulfill(status=200,headers=headers,content_type='image/png',body=png());return
   route.fulfill(status=200,headers=headers,content_type='application/json',body='{"Key":"test"}')
+ def route_planner(route):
+  headers={'Access-Control-Allow-Origin':'http://127.0.0.1:8829','Access-Control-Allow-Headers':'apikey,authorization,content-type','Access-Control-Allow-Methods':'POST,GET,OPTIONS'}
+  if route.request.method=='OPTIONS':route.fulfill(status=204,headers=headers);return
+  if route.request.method!='GET':route.fulfill(status=403,headers=headers,body='{}');return
+  data={'enabled':planner_enabled,'rows':[{'id':'00000000-0000-4000-8000-000000000099','time':'09:00','name':'가상 기상','optional':False}] if role=='student' else [],'weekdays':{},'templateRevision':1,'days':[]}
+  route.fulfill(status=200,headers=headers,content_type='application/json',body=json.dumps(data,ensure_ascii=False))
+ page.route('**/functions/v1/ildan-life-planner/**',route_planner)
  page.route('**/functions/v1/ildan-api/**',route_api)
  page.route('**/storage/v1/object/**',route_storage)
 checks=[]
@@ -340,7 +347,40 @@ with sync_playwright() as p:
   teacher.close()
   checks.append(f'{width}px practice save with drawing/photo, cross-device reload, therapist share, no clinical write')
   stored.clear();feedback.clear();daily.clear()
+  # Real app integration: enabled students land on planner; private and shared
+  # quick diaries use the existing practice-record API and history, not clinical records.
+  quick=browser.new_page(viewport={'width':width,'height':900})
+  init(quick,'student',planner_enabled=True)
+  quick.goto(url,wait_until='domcontentloaded',timeout=30000)
+  expect(quick.locator('[data-workspace-view="planner"]')).to_be_visible(timeout=20000)
+  note=quick.locator('[data-lp-quick-note]')
+  note.fill('가상 비공개 일기')
+  quick.get_by_role('button',name='한 줄 일기 저장').click()
+  expect(quick.locator('.lp-diary-status')).to_contain_text('나만 볼 수 있어요')
+  expect(note).to_have_value('')
+  assert len(stored)==1 and stored[0]['entry']['note']=='가상 비공개 일기' and stored[0]['shared'] is False
+  note.fill('가상 공유 일기')
+  quick.get_by_label('이 일기를 담당 치료사에게 공유').check()
+  quick.get_by_role('button',name='한 줄 일기 저장').click()
+  expect(quick.locator('.lp-diary-status')).to_contain_text('담당 치료사에게 공유했어요')
+  assert len(stored)==2 and stored[1]['shared'] is True
+  quick.locator('[data-workspace-target="history"]').click()
+  expect(quick.locator('#recordsHere')).to_contain_text('가상 비공개 일기')
+  expect(quick.locator('#recordsHere')).to_contain_text('가상 공유 일기')
+  quick.close()
+  reviewer=browser.new_page(viewport={'width':width,'height':900})
+  init(reviewer,'therapist',planner_enabled=True)
+  reviewer.goto(url,wait_until='domcontentloaded',timeout=30000)
+  reviewer.locator('[data-workspace-target="planner"]').click(timeout=20000)
+  reviewer.locator('#lifePlanner').get_by_label('담당 학생',exact=True).select_option(student)
+  expect(reviewer.locator('.lp-shared-diaries')).to_contain_text('가상 공유 일기',timeout=15000)
+  expect(reviewer.locator('.lp-shared-diaries')).not_to_contain_text('가상 비공개 일기')
+  expect(reviewer.get_by_text('이 날짜에 공유된 생활기록이 없어요.')).to_be_visible()
+  reviewer.close()
+  checks.append(f'{width}px enabled planner first view, quick diary remote save and independent share')
+  stored.clear();feedback.clear();daily.clear()
  assert not remote_clinical,('unexpected non-practice clinical POST',remote_clinical)
  browser.close()
 srv.shutdown()
 print(json.dumps({'status':'PASS','checks':checks},ensure_ascii=False))
+

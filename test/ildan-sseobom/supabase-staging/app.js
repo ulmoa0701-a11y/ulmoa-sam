@@ -1,6 +1,7 @@
 const $=(id)=>document.getElementById(id);const app=$('app'),account=$('account');
 let me=null,records=[],students=[],therapists=[],view='login',drive={connected:false,configured:false};
-let activeView='write',editingPracticeRecord=null;
+let activeView='write',editingPracticeRecord=null,studentLandingPending=false;
+let preferWritingOnLogin=new URLSearchParams(location.search).has('reminder');
 let clinicianRecordsLoadedAt=0,clinicianRefreshPending=null,clinicianRefreshVisible=null;
 let notifyRefreshVisible=null,notifyTimer=null,notifyLoading=null,noticeCache=[];
 let feedbackCache=new Map();
@@ -12,8 +13,8 @@ import {mediaWidget,attachPracticePhotos,getPracticePhotos,setPracticePhotos,sav
 import {writtenDay,recordVolume,calendarIndex,monthVolume} from './record-calendar.mjs';
 import {renderWritingCalendar as mountWritingCalendar} from './writing-calendar.mjs';
 import {mountDailyCheckins} from './daily-checkin.mjs';
-import {mountLifePlanner} from './life-planner.mjs?v=20261226-2';
-const lpCss=document.createElement('link');lpCss.rel='stylesheet';lpCss.href=new URL('./life-planner.css?v=20261226-2',import.meta.url).href;document.head.append(lpCss);
+import {mountLifePlanner} from './life-planner.mjs?v=20261230-1';
+const lpCss=document.createElement('link');lpCss.rel='stylesheet';lpCss.href=new URL('./life-planner.css?v=20261230-1',import.meta.url).href;document.head.append(lpCss);
 import {feedbackMarkup,installFeedbackActions} from './feedback-ui.mjs';
 import {setupPushPanel} from './push-client.mjs';
 import {setupStudentReminderPanel} from './student-reminders.mjs';
@@ -101,7 +102,7 @@ async function api(path,{method='GET',body}={}){
  return data;
 }
 function formValue(form,name){return form.elements[name]?.value?.trim()??''}
-function header(){if(!me){account.innerHTML='<span class="role-chip">안전한 기록</span>';return}account.innerHTML=`<span>${sanitize(me.nickname)} <span class="role-chip">${me.role==='therapist'?'치료사':me.role==='student'?'학생':me.role==='parent'?'학부모':'관리자'}</span></span><button id="signOut">로그아웃</button>`;attachTherapistDeviceRegistration();$('signOut').onclick=async()=>{if(supabase)await supabase.auth.signOut();me=null;records=[];activeView='write';render();};}
+function header(){if(!me){account.innerHTML='<span class="role-chip">안전한 기록</span>';return}account.innerHTML=`<span>${sanitize(me.nickname)} <span class="role-chip">${me.role==='therapist'?'치료사':me.role==='student'?'학생':me.role==='parent'?'학부모':'관리자'}</span></span><button id="signOut">로그아웃</button>`;attachTherapistDeviceRegistration();$('signOut').onclick=async()=>{if(supabase)await supabase.auth.signOut();me=null;records=[];activeView='write';studentLandingPending=false;render();};}
 // Register a device only after verified Auth login AND manual role approval.
 function attachTherapistDeviceRegistration(){
  if(me?.role!=='therapist'||me.trial||!supabase)return;
@@ -266,7 +267,7 @@ async function refreshAuth(){
  if(!supabase){me=null;render();return;}
  const {data:{session}}=await supabase.auth.getSession();
  if(!session){me=null;if(activeInvite)await inviteLanding();else render();return;}
- try{me=(await api('me')).user;activeView=me.role==='therapist'?'inbox':'write';render();}
+ try{me=(await api('me')).user;activeView=me.role==='therapist'?'inbox':'write';studentLandingPending=me.role==='student'&&!preferWritingOnLogin;preferWritingOnLogin=false;render();}
  catch{
   me=null;header();
   const {data:{user}}=await supabase.auth.getUser();
@@ -327,15 +328,45 @@ function showPlannerDiaryChoices(choices,review=[]){
  if(review.length)addButton('저장한 돌아보기 가져오기',review.join('\n'),list);
  box.append(list);panel.before(box);
 }
+async function savePlannerDiary({day,note,share}){
+ const userId=me?.id;
+ if(me?.role!=='student'||!userId)throw Error('학생 계정으로 다시 로그인해 줘.');
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!note.trim()||note.length>4000)throw Error('일기 내용을 확인해 줘.');
+ const entry={date:day,time:nowLocalTime(),note:note.trim()};
+ const out=await api('practice-records',{method:'POST',body:{entry,share:share===true}});
+ // The POST has succeeded; a later refresh failure must not invite a duplicate write.
+ if(me?.id===userId&&out?.record?.id){
+  const now=new Date().toISOString();const record={id:out.record.id,kind:'student',studentId:userId,createdAt:now,updatedAt:now,practice:true,shared:out.record.shared===true,entry};
+  records=[record,...records.filter(r=>r.id!==record.id)];
+ }
+ try{const incoming=await api('practice-records');if(me?.id!==userId)return;records=[...records.filter(r=>r.local),...(incoming.records||[])];}catch{ /* saved; history can refresh on next entry */ }
+ try{if(me?.id===userId){const history=$('recordsHere');if(history){history.innerHTML=recordCards();attachShares();paintSketches();}renderWritingCalendar()}}catch{ /* POST confirmed; UI refresh is non-critical */ }
+}
+async function sharedPlannerDiaries(studentId,day){
+ if(me?.role!=='therapist'||!students.some(s=>s.id===studentId))return [];
+ const result=await api('practice-records');if(me?.role!=='therapist')return [];
+ return (result.records||[]).filter(r=>r.kind==='student'&&r.shared===true&&r.studentId===studentId&&writtenDay(r)===day&&typeof r.entry?.note==='string'&&r.entry.note.trim()).map(r=>({note:r.entry.note,time:r.entry.time||''}));
+}
 function initLifePlanner(){
  const root=$('lifePlanner');if(!root||!me||!['student','therapist'].includes(me.role))return;
  const link=document.querySelector('[data-workspace-target="planner"]');
  if(me.role==='student'&&link){link.hidden=true;link.style.display='none';}
- void mountLifePlanner(root,{role:me.role,students,api,toast,onDiary:(choices,review)=>{activateWorkspace('write');showPlannerDiaryChoices(choices,review);document.querySelector('.workspace-content')?.scrollIntoView({behavior:'smooth',block:'start'});},onCoding:()=>{activateWorkspace('coding');document.querySelector('.workspace-content')?.scrollIntoView({behavior:'smooth',block:'start'});},onAvailability:enabled=>{if(!root.isConnected)return;if(link){link.hidden=!enabled;link.style.display=enabled?'':'none';}if(!enabled&&activeView==='planner')activateWorkspace('write');}});
+ void mountLifePlanner(root,{role:me.role,students,api,toast,
+ onQuickDiary:me.role==='student'?savePlannerDiary:undefined,
+ onSharedDiaries:me.role==='therapist'?sharedPlannerDiaries:undefined,
+ onDiary:(choices,review)=>{activateWorkspace('write');showPlannerDiaryChoices(choices,review);document.querySelector('.workspace-content')?.scrollIntoView({behavior:'smooth',block:'start'});},
+ onCoding:()=>{activateWorkspace('coding');document.querySelector('.workspace-content')?.scrollIntoView({behavior:'smooth',block:'start'});},
+ onAvailability:enabled=>{if(!root.isConnected)return;if(link){link.hidden=enabled===false;link.style.display=enabled===false?'none':'';}
+  if(enabled===true&&studentLandingPending&&activeView==='write'&&!editingPracticeRecord){
+   const note=$('entryForm')?.elements?.note;if(!note?.value.trim())activateWorkspace('planner');
+  }
+  studentLandingPending=false;
+  if(enabled===false&&activeView==='planner')activateWorkspace('write');
+ }});
 }
 function bindWorkspace(){
  document.querySelectorAll('[data-workspace-target]').forEach(b=>b.addEventListener('click',()=>{
-  activateWorkspace(b.dataset.workspaceTarget);paintSketches();if(me?.role==='parent'&&activeView==='calendar')renderParentCalendar();if(activeView==='writingCalendar')renderWritingCalendar();
+  studentLandingPending=false;activateWorkspace(b.dataset.workspaceTarget);paintSketches();if(me?.role==='parent'&&activeView==='calendar')renderParentCalendar();if(activeView==='writingCalendar')renderWritingCalendar();
   // The daily check-in is loaded once on screen mount; do not race a second
   // asynchronous refresh against the child's first tap when opening its tab.
   if(window.innerWidth<741)document.querySelector('.workspace-content')?.scrollIntoView({behavior:'smooth',block:'start'});
@@ -1162,7 +1193,8 @@ if(new URLSearchParams(location.search).has('alerts')){activeView='alerts';histo
 if(new URLSearchParams(location.search).has('reminder')){activeView='write';history.replaceState(null,'',location.pathname+location.hash);}
 navigator.serviceWorker?.addEventListener('message',event=>{
  if(event.data?.kind==='ildan-open-alerts'){activeView='alerts';if(me?.role==='therapist'){activateWorkspace('alerts');void loadNotifications(true);}}
- if(event.data?.kind==='ildan-open-writing'&&me?.role==='student'){activeView='write';activateWorkspace('write');}
+ if(event.data?.kind==='ildan-open-writing'&&me?.role==='student'){studentLandingPending=false;activeView='write';activateWorkspace('write');}
 });
 installFeedbackActions(app,{isTherapist:()=>me?.role==='therapist',api,refresh:()=>dashboard(),toast,loading});
 (async()=>{await refreshAuth()})();
+

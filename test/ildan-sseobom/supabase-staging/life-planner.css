@@ -74,3 +74,67 @@
 .lp-sharing input{width:20px;height:20px;accent-color:#387b51}
 .lp-rule p{margin:3px 0 0}
 @media(max-width:480px){.lp-goal-options{grid-template-columns:1fr}.lp-mode-controls{gap:5px}.lp-mode-controls button{font-size:12px}}
+
+/* 2026-12-30: daily workflow, preserving existing green palette. */
+.lp-day-summary{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;padding:12px 14px;border:1px solid #cbdcd1;border-radius:12px;background:#f4f8f5;margin:10px 0;color:#294c3a}
+.lp-day-summary strong{font-size:16px}.lp-day-summary span{font-size:13px;color:#476653}
+.lp-share-state{grid-column:1/-1;font-weight:650}
+.lp-record-track{grid-column:1/-1;height:6px;border-radius:10px;background:#dce8df;overflow:hidden}
+.lp-record-track div{height:100%;border-radius:10px;background:#548d6a;transition:width .15s}
+.lp-quick-diary,.lp-shared-diaries{border:1px solid #cbdcd1;border-radius:14px;margin:18px 0;padding:14px;background:#f3f8f4;scroll-margin-top:16px;min-width:0}
+.lp-quick-diary h3,.lp-shared-diaries h3{font-size:19px}
+.lp-quick-diary label:not(.lp-diary-share){display:block;margin:12px 0}
+.lp-quick-diary label:not(.lp-diary-share)>span{display:block;font-weight:650;margin-bottom:6px}
+.lp-quick-diary textarea{width:100%;resize:vertical;background:white;color:#243e30;font:inherit;line-height:1.55}
+.lp-diary-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.lp-diary-chips button{min-height:42px;border-radius:8px;white-space:normal;overflow-wrap:anywhere;text-align:left}
+.lp-diary-share{display:flex;flex-direction:row-reverse;justify-content:flex-end;align-items:center;gap:8px;font-weight:650}
+.lp-diary-share input{width:20px;height:20px;flex:none;accent-color:#387b51}
+.lp-diary-status{min-height:1.4em;font-weight:650;margin:5px 0;overflow-wrap:anywhere}
+.lp-shared-note{margin:8px 0;padding:10px;border-radius:8px;background:white;border:1px solid #dce5de}
+.lp-shared-note p{white-space:pre-wrap;overflow-wrap:anywhere;margin:5px 0}
+.lp-template-list{display:flex;flex-direction:column;gap:7px}
+.lp-template-row{display:grid;grid-template-columns:110px minmax(0,1fr) 60px auto;gap:8px;align-items:end;padding:9px;border:1px solid #dce5de;border-radius:9px;background:#f9fcfa}
+.lp-template-row label{margin:0;min-width:0}.lp-template-row label>span{display:block;font-size:12px;font-weight:650;color:#476653}
+.lp-template-row input[type=time],.lp-template-row input[type=text]{width:100%;min-width:0;background:#fff;font:inherit}
+.lp-template-row input[type=checkbox]{width:21px;height:21px;accent-color:#387b51;display:block;margin:10px auto}
+.lp-template-row button{min-height:42px;min-width:40px;padding:6px 9px}
+.lp-template-raw{margin:12px 0}.lp-template-raw summary{cursor:pointer;font-weight:650;padding:9px 0}
+.life-planner .lp-actual-tools button{min-height:42px}
+@media(max-width:600px){
+ .life-planner .lp-day-head{display:flex;justify-content:space-between}
+ .life-planner .lp-plan-row{grid-template-columns:minmax(0,1fr);gap:8px;padding:11px}
+ .lp-plan-side{flex-direction:row;align-items:center;flex-wrap:wrap;gap:6px}
+ .lp-plan-side h4{flex:1;min-width:80px}
+ .lp-actual-side{border-left:0;padding-left:0;border-top:1px solid #e0e9e1;padding-top:8px}
+ .lp-actual-tools select{flex:1 1 145px}
+ .lp-template-row{grid-template-columns:92px minmax(0,1fr) 45px auto;gap:5px;padding:7px}
+ .lp-template-row button{padding:6px}
+ .lp-day-summary{grid-template-columns:1fr;gap:4px;padding:11px}
+ .lp-quick-diary,.lp-shared-diaries{padding:11px}
+ .lp-quick-diary .lp-controls button{flex:1 1 140px;min-height:44px}
+}
+.lp-weekday-tabs{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;margin:10px 0}
+.lp-weekday-tabs button{min-width:0;padding:8px 2px;min-height:42px;border-radius:8px;white-space:nowrap}
+.lp-weekday-tabs .lp-selected-day{background:#346d4d!important;color:white!important;border-color:#346d4d!important}
+.lp-copy-day{margin:10px 0;padding:8px;background:#f3f8f4;border-radius:8px}
+.lp-copy-day summary{font-weight:650;cursor:pointer}
+.lp-compact-actions{margin:0}
+.lp-compact-row .lp-done-check{min-height:42px}
+@media(max-width:480px){.lp-weekday-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.student-alerts-panel{margin-top:24px;padding:14px;border:1px solid #cbdcd1;border-radius:13px;background:#f5f9f6;min-width:0}
+.sa-options,.sa-rule-list{display:flex;flex-direction:column;gap:9px;margin:12px 0}
+.sa-toggle{display:flex;align-items:flex-start;gap:10px;background:#fff;border:1px solid #dbe7de;border-radius:10px;padding:10px}
+.sa-toggle input,.sa-rule input[type=checkbox]{width:21px;height:21px;flex:none;accent-color:#387b51}
+.sa-toggle p,.sa-preview{margin:5px 0;line-height:1.5}
+.sa-header,.sa-rule-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.sa-tabs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:10px 0}
+.sa-tabs button{min-width:0;min-height:40px;padding:5px 1px;font-size:12px;white-space:normal}
+.sa-tabs .sa-selected{background:#346d4d!important;color:#fff!important}
+.sa-rule{border:1px solid #dbe5dd;border-radius:10px;background:white;padding:10px;min-width:0}
+.sa-rule label{display:block;margin:8px 0;min-width:0}
+.sa-rule label span{display:block;font-weight:650;font-size:13px;margin-bottom:5px}
+.sa-rule input[type=text],.sa-rule textarea{width:100%;max-width:100%;box-sizing:border-box}
+.sa-preview{padding:10px;border-left:3px solid #548d6a;background:#e8f1ea;overflow-wrap:anywhere}
+.sa-history{margin-top:18px}
+@media(max-width:480px){.sa-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}}
