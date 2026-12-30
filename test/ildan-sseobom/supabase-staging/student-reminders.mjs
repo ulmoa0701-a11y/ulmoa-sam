@@ -68,7 +68,7 @@ export async function setupStudentReminderPanel({api,toast}){
     return;
    }
    reg=await navigator.serviceWorker.getRegistration('./');
-   if(reg)void reg.update().catch(()=>{});
+   if(typeof reg?.update==="function")void reg.update().catch(()=>{});
    sub=reg?await reg.pushManager.getSubscription():null;
    linked=false;
    if(sub){const currentHash=await hash(sub.endpoint);linked=(r.subscriptions||[]).some(x=>x.endpointHash===currentHash);}
