@@ -29,7 +29,7 @@ function optionSelect(values,value='',placeholder='선택하지 않음'){const n
 
 function parseRows(text,existing=[]){const lines=text.split('\n').map(x=>x.trim()).filter(Boolean);if(lines.length>24)throw Error('한 시간표에는 24개까지 넣을 수 있어요.');return lines.map(line=>{const m=line.match(/^([01]\d|2[0-3]):([0-5]\d)\s+(.+)$/);if(!m)throw Error('HH:MM 활동 이름 형식으로 한 줄씩 작성해 주세요.');const time=m[1]+':'+m[2],optional=m[3].endsWith(' (선택)'),name=optional?m[3].slice(0,-5).trim():m[3].trim();if(!name||name.length>100)throw Error('활동 이름을 100자 이내로 적어 주세요.');const old=existing.find(x=>x.time===time&&x.name===name&&x.optional===optional);return {id:old?.id??key(),time,name,optional}}).sort((a,b)=>a.time.localeCompare(b.time))}
 function rowsText(rows){return rows.map(r=>r.time+' '+r.name+(r.optional?' (선택)':'')).join('\n')}
-export async function mountLifePlanner(root,{role,students=[],api,toast,onAvailability,onDiary,onCoding,onQuickDiary,onSharedDiaries}){
+export async function mountLifePlanner(root,{role,students=[],api,toast,onAvailability,onDiary,onCoding,onQuickDiary,onSharedDiaries,onAlerts}){
  if(!root||!['student','therapist'].includes(role))return;const therapist=role==='therapist';
  let studentId='',date=dateKey(),mode='day',enabled=false,rows=[],weekdays={},templateRevision=0,days=new Map(),busy=false,version=0,loadError='',draft=null,reviewOpen=false,full=false,goalOpen=false,goalsOnly=false;
  let timer={minutes:5,left:300,until:0},tick=null;
@@ -58,13 +58,16 @@ export async function mountLifePlanner(root,{role,students=[],api,toast,onAvaila
      const area=e('textarea');area.rows=6;area.placeholder='09:00 기상\n11:00 공부\n21:00 일기 쓰기\n21:20 남은 공부 (선택)';
      body.append(e('p','선택한 학생에게만 기능을 켤 수 있어요. 처음 계획표를 함께 정했다면 한 줄에 시간과 활동을 적어 주세요.'),field('첫 기본계획 (선택)',area),b('방학 시간표 예시 넣기',()=>{area.value=examplePlan;area.focus()}),b('이 학생에게 생활계획표 켜기',async()=>{let initial;try{initial=parseRows(area.value)}catch(err){status.textContent=err.message;return}setBusy(true);try{await api('practice-planner-enable',{method:'POST',body:{studentId,enabled:true,rows:initial}});toast?.('생활계획표를 켰어요.');await refresh()}catch(err){showError(err)}finally{setBusy(false)}},'button'));return}
    const dateInput=input('date',date);dateInput.setAttribute('aria-label','기록 날짜');dateInput.onchange=()=>selectDate(dateInput.value);controls.append(b('‹',()=>selectDate(add(date,mode==='week'?-7:-1))),dateInput,b('›',()=>selectDate(add(date,mode==='week'?7:1))),b('오늘',()=>selectDate(dateKey())),b('오늘 기록',()=>{mode='day';draw()}),b('주간 시간표',()=>{mode='week';draw()}));
-   if(!therapist)controls.append(b('기본 계획 수정',()=>{mode='plan';draw()}));else controls.append(b('기능 끄기',async()=>{if(!confirm('학생의 생활계획표 메뉴를 끌까요? 기존 기록은 삭제하지 않아요.'))return;setBusy(true);try{await api('practice-planner-enable',{method:'POST',body:{studentId,enabled:false}});await refresh()}catch(err){showError(err)}finally{setBusy(false)}}));
+   if(!therapist){controls.append(b('기본 계획 수정',()=>{mode='plan';draw()}));if(onAlerts)controls.append(b('🔔 시간별 알림',()=>onAlerts()))}else controls.append(b('기능 끄기',async()=>{if(!confirm('학생의 생활계획표 메뉴를 끌까요? 기존 기록은 삭제하지 않아요.'))return;setBusy(true);try{await api('practice-planner-enable',{method:'POST',body:{studentId,enabled:false}});await refresh()}catch(err){showError(err)}finally{setBusy(false)}}));
    if(mode==='plan'&&!therapist){plan();return}if(mode==='week'){weekly();return}daily()
  }
  function plan(){
    body.append(e('p','매일 기본계획을 유지하면서 원하는 요일만 다르게 정할 수 있어요. 이미 저장한 날짜의 계획과 기록은 바뀌지 않아요.'));
    const opts={'base':'매일 기본','1':'월요일','2':'화요일','3':'수요일','4':'목요일','5':'금요일','6':'토요일','0':'일요일'};
    const choice=e('select');for(const k of ['base','1','2','3','4','5','6','0']){const o=e('option',opts[k]);o.value=k;choice.append(o)}choice.setAttribute('aria-label','계획 적용 요일');
+   const weekdayTabs=e('div',undefined,'lp-weekday-tabs');
+   const keys=['base','1','2','3','4','5','6','0'];const tabMap=new Map();
+   for(const k of keys){const tab=b(k==='base'?'기본':opts[k].slice(0,1),()=>{choice.value=k;choice.onchange()});tab.dataset.day=k;tabMap.set(k,tab);weekdayTabs.append(tab)}
    const area=e('textarea');area.rows=10;area.placeholder='09:00 기상\n11:00 오전 공부\n21:00 일기 쓰기';
    const notice=e('p','','lp-sub');const controls=e('div',undefined,'lp-controls');let loaded='base',loadedText='';
    const editList=e('div',undefined,'lp-template-list'),raw=e('details',undefined,'lp-template-raw');raw.append(e('summary','여러 줄로 직접 입력 (선택)'),field('한 줄에 시간과 활동',area));
@@ -74,10 +77,11 @@ export async function mountLifePlanner(root,{role,students=[],api,toast,onAvaila
    area.oninput=()=>renderPlanInputs(area.value);
    const addBtn=b('＋ 계획 추가',()=>{if(editList.children.length>=24){status.textContent='한 시간표에는 24개까지 넣을 수 있어요.';return}addPlanRow({time:'09:00',name:'',optional:false});syncText();editList.lastElementChild.querySelector('input[type=text]').focus()});
 
-   const load=()=>{const k=choice.value,isBase=k==='base',override=Object.hasOwn(weekdays,k);area.value=rowsText(isBase?rows:override?weekdays[k]:rows);notice.textContent=isBase?'모든 요일의 기본값이에요. 별도로 정한 요일은 유지돼요.':override?'이 요일만 별도 계획을 사용해요.':'아직 별도 계획이 없어요. 기본계획에서 시작할 수 있어요.';restore.hidden=isBase||!override;loaded=k;loadedText=area.value;renderPlanInputs(area.value)};
+   const load=()=>{const k=choice.value,isBase=k==='base',override=Object.hasOwn(weekdays,k);area.value=rowsText(isBase?rows:override?weekdays[k]:rows);notice.textContent=isBase?'모든 요일의 기본값이에요. 별도로 정한 요일은 유지돼요.':override?'이 요일만 별도 계획을 사용해요.':'아직 별도 계획이 없어요. 기본계획에서 시작할 수 있어요.';restore.hidden=isBase||!override;loaded=k;loadedText=area.value;renderPlanInputs(area.value);for(const [id,tab] of tabMap){tab.classList.toggle('lp-selected-day',id===k);tab.setAttribute('aria-pressed',String(id===k));tab.textContent=id==='base'?'기본':opts[id].slice(0,1)+(Object.hasOwn(weekdays,id)?' •':'');tab.title=opts[id]+(id==='base'?'':Object.hasOwn(weekdays,id)?' 별도 계획':' 기본계획 사용')}};
    const persist=async(remove=false)=>{let nextRows=rows,nextWeek=clone(weekdays),k=choice.value;try{if(remove){delete nextWeek[k]}else{const next=parseRows(area.value,k==='base'?rows:(weekdays[k]??rows));if(k==='base')nextRows=next;else nextWeek[k]=next}}catch(err){status.textContent=err.message;return}setBusy(true);try{const result=await api('practice-planner-template',{method:'POST',body:{rows:nextRows,weekdays:nextWeek,revision:templateRevision}});if(!root.isConnected)return;rows=nextRows;weekdays=nextWeek;templateRevision=result.revision;mode='day';status.textContent='계획을 저장했어요.';draw()}catch(err){showError(err)}finally{if(root.isConnected)setBusy(false)}};
    const restore=b('이 요일을 기본계획으로 되돌리기',()=>{if(confirm('아직 기록하지 않은 이 요일의 계획을 매일 기본계획으로 되돌릴까요?'))void persist(true)});choice.onchange=()=>{if(area.value!==loadedText&&!confirm('저장하지 않은 변경을 버리고 다른 요일을 볼까요?')){choice.value=loaded;return}load()};
-   controls.append(b('기본 계획 저장',()=>persist(),'button'),restore);body.append(field('계획 적용 요일',choice),notice,editList,addBtn,raw,controls);load()
+   const copyDay=e('select');for(const k of keys){const o=e('option',opts[k]);o.value=k;copyDay.append(o)}const copyTools=e('details',undefined,'lp-copy-day');copyTools.append(e('summary','다른 요일 시간표 복사'),field('복사할 요일',copyDay),b('이 요일에 가져오기',()=>{if(area.value!==loadedText&&!confirm('현재 미저장 수정을 바꿀까요?'))return;area.value=rowsText(copyDay.value==='base'?rows:(weekdays[copyDay.value]??rows));renderPlanInputs(area.value);status.textContent='복사했어요. 필요한 부분을 수정하고 저장해 주세요.'}));
+   controls.append(b('기본 계획 저장',()=>persist(),'button'),restore);body.append(weekdayTabs,field('계획 적용 요일',choice),notice,copyTools,editList,addBtn,raw,controls);load()
  }
  function daily(){body.append(e('h3',date+' ('+dow(date)+')'));const d=current();
    if(therapist&&!days.has(date)){body.append(e('p','이 날짜에 공유된 생활기록이 없어요.'));sharedDiaries();return}
@@ -89,7 +93,7 @@ export async function mountLifePlanner(root,{role,students=[],api,toast,onAvaila
      const top=e('div',undefined,'lp-controls lp-mode-controls');const toggle=b(full?'간편 모드':'자세히 보기',()=>{full=!full;draw()});toggle.setAttribute('aria-pressed',String(full));top.append(e('strong',full?'자세히 기록':'간편 기록'),toggle);
      if(d.focusIds?.length)top.append(b(goalsOnly?'전체 시간표 보기':'핵심 목표만 보기',()=>{goalsOnly=!goalsOnly;draw()}));
      if(date===dateKey())top.append(b('한 줄 일기 쓰기',()=>{const card=body.querySelector('.lp-quick-diary');if(card){card.scrollIntoView({block:'start',behavior:'smooth'});card.querySelector('textarea')?.focus({preventScroll:true})}else openDiary(current())}));
-     body.append(top,e('p',full?'모든 기록 방법을 펼쳐 보여요.':'계획대로 했다면 체크, 달랐다면 선택. 기록한 활동은 간단히 접어서 보여요.','lp-sub'));
+     body.append(top,e('p',full?'모든 기록 방법을 펼쳐 보여요.':'계획대로 했다면 체크해요. 다시 누르면 바로 취소돼요. 달랐다면 다른 활동을 골라요.','lp-sub'));
    }
    if(d.rows.length){
     const head=e('div',undefined,'lp-day-head');head.append(e('strong','원래 계획'),e('strong','실제로 한 활동'));body.append(head);
@@ -109,13 +113,6 @@ export async function mountLifePlanner(root,{role,students=[],api,toast,onAvaila
     planned.append(e('strong',row.time,'lp-plan-time'),e('h4',row.name+(row.optional?' (선택)':'')));
     if(d.focusIds?.includes(row.id)){card.classList.add('lp-goal-row');planned.append(e('span','핵심 목표','lp-goal-tag'))}
     if(!therapist&&onDiary&&date===dateKey()&&/일기|일단\s*써봄/.test(row.name))planned.append(b('일기 쓰러 가기',()=>{const card=body.querySelector('.lp-quick-diary');if(card){card.scrollIntoView({block:'start',behavior:'smooth'});card.querySelector('textarea')?.focus({preventScroll:true})}else openDiary(current())}));
-    if(!therapist&&!full&&r){
-     card.classList.add('lp-compact-row');
-     const line=e('span',labelStatus(r),'lp-chip');line.style.background=colors[r.status];actual.append(line);
-     if(textActual(r))actual.append(e('p','실제: '+textActual(r),'lp-sub lp-actual-text'));
-     actual.append(b('기록 수정',()=>editor(row,r)));
-     card.append(planned,actual);return card;
-    }
     if(!therapist){
      const check=input('checkbox');check.checked=r?.status==='done';
      check.setAttribute('aria-label',row.name+' 계획대로 했어요');
@@ -128,6 +125,16 @@ export async function mountLifePlanner(root,{role,students=[],api,toast,onAvaila
      };
      actual.append(checkLabel);
     }
+    if(!therapist&&!full&&r){
+     card.classList.add('lp-compact-row');
+     if(r.status!=='done'){const line=e('span',labelStatus(r),'lp-chip');line.style.background=colors[r.status];actual.append(line)}
+     if(textActual(r))actual.append(e('p','실제: '+textActual(r),'lp-sub lp-actual-text'));
+     const actions=e('div',undefined,'lp-controls lp-compact-actions');
+     actions.append(b('기록 수정',()=>editor(row,r)));
+     if(r.status!=='done')actions.append(b('기록 취소',()=>{const next=clone(current());delete next.records[row.id];void saveDay(next,date,row.id)}));
+     actual.append(actions);card.append(planned,actual);return card;
+    }
+
     if(r){
      const st=e('span',labelStatus(r),'lp-chip');st.style.background=colors[r.status];if(r.status!=='done'||therapist)actual.append(st);
      if(textActual(r))actual.append(e('p','실제: '+textActual(r),'lp-sub lp-actual-text'));

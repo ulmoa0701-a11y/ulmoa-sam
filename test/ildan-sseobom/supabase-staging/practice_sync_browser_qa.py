@@ -372,7 +372,7 @@ with sync_playwright() as p:
   init(reviewer,'therapist',planner_enabled=True)
   reviewer.goto(url,wait_until='domcontentloaded',timeout=30000)
   reviewer.locator('[data-workspace-target="planner"]').click(timeout=20000)
-  reviewer.get_by_label('담당 학생').select_option(student)
+  reviewer.locator('#lifePlanner').get_by_label('담당 학생',exact=True).select_option(student)
   expect(reviewer.locator('.lp-shared-diaries')).to_contain_text('가상 공유 일기',timeout=15000)
   expect(reviewer.locator('.lp-shared-diaries')).not_to_contain_text('가상 비공개 일기')
   expect(reviewer.get_by_text('이 날짜에 공유된 생활기록이 없어요.')).to_be_visible()

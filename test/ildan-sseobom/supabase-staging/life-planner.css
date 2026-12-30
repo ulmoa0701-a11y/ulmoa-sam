@@ -114,3 +114,27 @@
  .lp-quick-diary,.lp-shared-diaries{padding:11px}
  .lp-quick-diary .lp-controls button{flex:1 1 140px;min-height:44px}
 }
+.lp-weekday-tabs{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;margin:10px 0}
+.lp-weekday-tabs button{min-width:0;padding:8px 2px;min-height:42px;border-radius:8px;white-space:nowrap}
+.lp-weekday-tabs .lp-selected-day{background:#346d4d!important;color:white!important;border-color:#346d4d!important}
+.lp-copy-day{margin:10px 0;padding:8px;background:#f3f8f4;border-radius:8px}
+.lp-copy-day summary{font-weight:650;cursor:pointer}
+.lp-compact-actions{margin:0}
+.lp-compact-row .lp-done-check{min-height:42px}
+@media(max-width:480px){.lp-weekday-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.student-alerts-panel{margin-top:24px;padding:14px;border:1px solid #cbdcd1;border-radius:13px;background:#f5f9f6;min-width:0}
+.sa-options,.sa-rule-list{display:flex;flex-direction:column;gap:9px;margin:12px 0}
+.sa-toggle{display:flex;align-items:flex-start;gap:10px;background:#fff;border:1px solid #dbe7de;border-radius:10px;padding:10px}
+.sa-toggle input,.sa-rule input[type=checkbox]{width:21px;height:21px;flex:none;accent-color:#387b51}
+.sa-toggle p,.sa-preview{margin:5px 0;line-height:1.5}
+.sa-header,.sa-rule-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.sa-tabs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:10px 0}
+.sa-tabs button{min-width:0;min-height:40px;padding:5px 1px;font-size:12px;white-space:normal}
+.sa-tabs .sa-selected{background:#346d4d!important;color:#fff!important}
+.sa-rule{border:1px solid #dbe5dd;border-radius:10px;background:white;padding:10px;min-width:0}
+.sa-rule label{display:block;margin:8px 0;min-width:0}
+.sa-rule label span{display:block;font-weight:650;font-size:13px;margin-bottom:5px}
+.sa-rule input[type=text],.sa-rule textarea{width:100%;max-width:100%;box-sizing:border-box}
+.sa-preview{padding:10px;border-left:3px solid #548d6a;background:#e8f1ea;overflow-wrap:anywhere}
+.sa-history{margin-top:18px}
+@media(max-width:480px){.sa-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}}
