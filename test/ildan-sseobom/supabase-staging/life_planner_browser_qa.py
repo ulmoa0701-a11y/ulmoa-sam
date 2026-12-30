@@ -13,7 +13,7 @@ class Handler(SimpleHTTPRequestHandler):
 import {mountLifePlanner} from '/life-planner.mjs';
 let state={rows:[{id:'p1',time:'09:00',name:'기상',optional:false},{id:'p2',time:'11:00',name:'공부',optional:false},{id:'p3',time:'16:00',name:'운동',optional:false},{id:'p4',time:'21:00',name:'일기 쓰기',optional:false}], days:{}, weekdays:{}, revision:1, enabled:true};
 const copy=x=>JSON.parse(JSON.stringify(x));
-window.state=state;
+window.state=state; window.diaries=[];
 const api=async(path,opts={})=>{
  if(opts.method==='POST'){
    const b=opts.body;
@@ -25,7 +25,7 @@ const api=async(path,opts={})=>{
  const params=new URLSearchParams(path.split('?')[1]); const teacher=params.has('studentId');
  return {enabled:state.enabled,rows:teacher?[]:copy(state.rows),weekdays:teacher?{}:copy(state.weekdays),templateRevision:state.revision,days:Object.values(state.days).filter(r=>r.day>=params.get('from')&&r.day<=params.get('to')&&(!teacher||r.shared)).map(copy)};
 };
-window.remount=role=>mountLifePlanner(document.querySelector('#root'),{role,students:[{id:'s1',nickname:'가상 학생'}],api,toast:()=>{},onDiary:(choices,review)=>{window.diaryOpened=true;window.diaryChoices=choices;window.diaryReview=review},onCoding:()=>{window.codingOpened=true}});
+window.remount=role=>mountLifePlanner(document.querySelector('#root'),{role,students:[{id:'s1',nickname:'가상 학생'}],api,toast:()=>{},onDiary:(choices,review)=>{window.diaryOpened=true;window.diaryChoices=choices;window.diaryReview=review},onCoding:()=>{window.codingOpened=true},onQuickDiary:window.useQuickDiary?async value=>{if(window.failDiary){window.failDiary=false;throw Error('가상 저장 오류')}window.diaries.push(copy(value))}:undefined,onSharedDiaries:window.useQuickDiary?async(id,day)=>window.diaries.filter(x=>x.day===day&&x.share).map(x=>({note:x.note,time:'21:00'})):undefined});
 await window.remount('student');
 </script></html>'''
             self.send_response(200);self.send_header("Content-Type","text/html; charset=utf-8");self.end_headers();self.wfile.write(html.encode());return
@@ -133,14 +133,14 @@ def check(page):
     day=page.locator("input[type=date]").input_value()
     assert page.evaluate("d=>window.state.days[d].review.strategy==='small'",day)
     page.get_by_role("button",name="기본 계획 수정").click()
-    page.locator("textarea").fill("10:00 일어나기\n14:00 공부 (선택)")
+    page.get_by_text("여러 줄로 직접 입력 (선택)",exact=True).click();page.locator("textarea").fill("10:00 일어나기\n14:00 공부 (선택)")
     page.get_by_role("button",name="기본 계획 저장").click()
     expect(page.get_by_role("heading",name="기상",exact=True)).to_be_visible()
     page.get_by_role("button",name="›",exact=True).click()
     expect(page.get_by_role("heading",name="일어나기",exact=True)).to_be_visible()
     page.get_by_role("button",name="기본 계획 수정").click()
     page.get_by_label("계획 적용 요일").select_option("2")
-    page.locator("textarea").fill("10:30 코딩\n16:00 산책")
+    page.get_by_text("여러 줄로 직접 입력 (선택)",exact=True).click();page.locator("textarea").fill("10:30 코딩\n16:00 산책")
     page.get_by_role("button",name="기본 계획 저장").click()
     expect(page.get_by_role("heading",name="코딩",exact=True)).to_be_visible()
     assert page.evaluate("window.state.rows[0].name==='일어나기' && window.state.weekdays['2'][0].name==='코딩'")
@@ -172,6 +172,55 @@ def check(page):
     expect(page.get_by_text("이 날짜에 공유된 생활기록이 없어요.")).to_be_visible()
     assert page.get_by_text("실제: 14:00 · 공부").count()==0
 
+def check_quick(page):
+    page.clock.set_fixed_time(__import__("datetime").datetime(2026,12,28,3,0,tzinfo=__import__("datetime").timezone.utc))
+    page.goto(url)
+    page.evaluate("window.useQuickDiary=true;window.remount('student')")
+    expect(page.get_by_role('heading',name='오늘 한 줄 일기')).to_be_visible()
+    d=page.locator('[data-lp-quick-note]')
+    d.fill('가상 일기')
+    page.evaluate("window.unchangedRow=document.querySelector('[data-lp-row=p2]')")
+    page.get_by_label("기상 계획대로 했어요",exact=True).check()
+    expect(page.locator('[data-lp-summary]')).to_contain_text('기록 1 / 4개')
+    assert page.evaluate("window.unchangedRow===document.querySelector('[data-lp-row=p2]')")
+    expect(d).to_have_value('가상 일기')
+    page.locator('[data-lp-quick-choices]').get_by_role('button',name='기상',exact=True).click()
+    expect(d).to_have_value('가상 일기\n한 일: 기상')
+    page.get_by_label('운동 오늘은 쉬었어요',exact=True).click()
+    expect(page.locator('[data-lp-summary]')).to_contain_text('기록 2 / 4개')
+    expect(d).to_have_value('가상 일기\n한 일: 기상')
+    expect(page.get_by_label('이 일기를 담당 치료사에게 공유')).not_to_be_checked()
+    page.evaluate("window.failDiary=true")
+    page.get_by_role('button',name='한 줄 일기 저장').click()
+    expect(page.locator('.lp-diary-status')).to_contain_text('저장이 확인되지 않았어요')
+    expect(d).to_have_value('가상 일기\n한 일: 기상')
+    page.get_by_role('button',name='한 줄 일기 저장').click()
+    expect(page.locator('.lp-diary-status')).to_contain_text('나만 볼 수 있어요')
+    expect(d).to_have_value('')
+    assert page.evaluate("window.diaries.length===1 && !window.diaries[0].share")
+    d.fill('가상 공유 일기')
+    page.get_by_label('이 일기를 담당 치료사에게 공유').check()
+    page.get_by_role('button',name='한 줄 일기 저장').click()
+    expect(page.locator('.lp-diary-status')).to_contain_text('치료사에게 공유했어요')
+    expect(page.get_by_label('이 날짜 기록을 담당 치료사에게 공유')).not_to_be_checked()
+    assert page.evaluate("window.diaries.length===2 && window.diaries[1].share")
+    page.get_by_role('button',name='기본 계획 수정').click()
+    first=page.locator('.lp-template-row').first
+    first.get_by_label('시간').fill('10:00')
+    first.get_by_label('활동').fill('새로운 기상')
+    page.get_by_role('button',name='기본 계획 저장').click()
+    expect(page.get_by_role('heading',name='기상',exact=True)).to_be_visible()
+    page.get_by_role('button',name='›',exact=True).click()
+    expect(page.get_by_role('heading',name='새로운 기상',exact=True)).to_be_visible()
+    page.get_by_role('button',name='오늘',exact=True).click()
+    expect(page.get_by_role('heading',name='기상',exact=True)).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+2")
+    page.evaluate("window.remount('therapist')")
+    page.get_by_label("담당 학생").select_option("s1")
+    expect(page.get_by_text('이 날짜에 공유된 생활기록이 없어요.')).to_be_visible()
+    expect(page.get_by_text('가상 공유 일기',exact=True)).to_be_visible()
+    expect(page.get_by_text('가상 일기',exact=True)).to_have_count(0)
+
 if __name__=="__main__":
     server=ThreadingHTTPServer(("127.0.0.1",0),Handler)
     threading.Thread(target=server.serve_forever,daemon=True).start()
@@ -182,8 +231,10 @@ if __name__=="__main__":
             page=browser.new_page(viewport={"width":width,"height":height})
             errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
             check(page)
+            check_quick(page)
             assert not errors,errors
             page.close()
         browser.close()
     server.shutdown()
-    print("PASS: desktop/mobile plan vs actual, direct checkbox, candidates, custom entry, time change, rest, save failure, date history and explicit sharing")
+    print("PASS: desktop/mobile plan vs actual, direct checkbox, candidates, custom entry, time change, rest, save failure, date history and explicit sharing; fast row updates, quick diary, draft retention and independent sharing")
+
