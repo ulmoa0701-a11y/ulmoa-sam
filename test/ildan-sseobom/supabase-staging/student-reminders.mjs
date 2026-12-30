@@ -1,3 +1,4 @@
+import {setupStudentAlerts} from './student-alerts.mjs?v=20261230-2';
 // Student-only opt-in device Web Push; no medical details, names, or raw notes in notifications.
 const available=()=>window.isSecureContext&&'serviceWorker' in navigator
   &&'PushManager' in window&&'Notification' in window;
@@ -14,27 +15,28 @@ export async function setupStudentReminderPanel({api,toast}){
  if(!slot)return;
  slot.innerHTML=`<div class="editor-bar"><span class="ide-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>MY REMINDER</span><span class="editor-status">OPTIONAL</span></div>
  <div class="editor-paper">
-  <span class="tag">🔔 / MY TIME</span><h2>내 알림 시간</h2>
+  <span class="tag">🔔 / MY TIME</span><h2>휴대폰 알림 연결</h2>
   <p>기록하고 싶을 때 살짝 알려줄게. <b>매일 작성하지 않아도 괜찮아!</b> 알림은 언제든 끌 수 있어.</p>
-  <div class="form"><label for="studentReminderTime">알림 받을 시간</label>
+  <div class="form"><label for="studentReminderTime">기존 하루 한 번 기록 알림 시간</label>
   <input id="studentReminderTime" type="time" min="08:00" max="22:00" step="60" value="19:00"/>
   <p class="muted">한국 시간 기준 · 오전 8시~밤 10시 · 하루 최대 한 번</p>
   <div class="buttons">
    <button id="studentReminderEnable" type="button" class="button">🔔 내 휴대폰에 알림 켜기</button>
    <button id="studentReminderSave" type="button" class="button-ghost">시간만 저장</button>
    <button id="studentReminderTest" type="button" class="button-ghost" hidden>지금 테스트 알림 보내기</button>
-   <button id="studentReminderDisable" type="button" class="button-ghost" hidden>알림 끄기</button>
+   <button id="studentReminderDisable" type="button" class="button-ghost" hidden>휴대폰 알림 모두 끄기</button>
   </div><p id="studentReminderStatus" role="status" aria-live="polite" class="muted">알림 상태를 확인하고 있어.</p>
   <div class="reminder-inbox"><h3>🔔 알림함</h3>
     <p class="muted">최근 14번의 알림 발송 기록이야. 휴대폰에서 실제 수신했는지는 확인할 수 없어.</p>
     <div id="studentReminderHistory" aria-live="polite"><p>아직 알림이 없어.</p></div>
   </div>
+  <section id="studentAlertsPanel" class="student-alerts-panel"></section>
   <details class="optional-fields"><summary>휴대폰에서 알림이 안 뜨면?</summary><div class="optional-wrap">
    <p>안드로이드에서는 크롬·삼성 인터넷에서 알림을 허용해 줘. 카카오톡 안에서 열었다면 기본 브라우저로 다시 열어 줘.</p>
    <p>아이폰에서는 사파리로 열고 <b>홈 화면에 추가</b>한 뒤, 추가한 일단써봄 아이콘으로 들어와서 알림을 켜야 해.</p>
    <p>휴대폰이 꺼져 있거나 절전 상태이거나 네트워크 연결이 불안정하면 알림이 늦거나 오지 않을 수 있어.</p>
   </div></details>
-  <p class="muted">잠금화면에는 학생 이름, 기록 내용, 진단·상담 정보가 나타나지 않아. 개인 휴대폰에서만 알림을 설정해 줘.</p>
+  <p class="muted">기본 알림에는 학생 이름이나 상담 기록이 나오지 않아. 직접 알림 문구를 표시할 때는 개인정보를 입력하지 말고 개인 휴대폰에서만 설정해 줘.</p>
  </div></div>`;
  const status=slot.querySelector('#studentReminderStatus');
  const enable=slot.querySelector('#studentReminderEnable');
@@ -66,6 +68,7 @@ export async function setupStudentReminderPanel({api,toast}){
     return;
    }
    reg=await navigator.serviceWorker.getRegistration('./');
+   if(reg)void reg.update().catch(()=>{});
    sub=reg?await reg.pushManager.getSubscription():null;
    linked=false;
    if(sub){const currentHash=await hash(sub.endpoint);linked=(r.subscriptions||[]).some(x=>x.endpointHash===currentHash);}
@@ -133,4 +136,6 @@ export async function setupStudentReminderPanel({api,toast}){
   if(r.providerAccepted)toast('테스트 알림을 보냈어. 휴대폰에 떴는지 확인해 줘.');
  });
  await refresh();
+ void setupStudentAlerts({slot:slot.querySelector('#studentAlertsPanel'),api,toast});
 }
+

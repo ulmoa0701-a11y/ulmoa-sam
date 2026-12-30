@@ -2,6 +2,8 @@ const $=(id)=>document.getElementById(id);const app=$('app'),account=$('account'
 let me=null,records=[],students=[],therapists=[],view='login',drive={connected:false,configured:false};
 let activeView='write',editingPracticeRecord=null,studentLandingPending=false;
 let preferWritingOnLogin=new URLSearchParams(location.search).has('reminder');
+const requestedAlertView=new URLSearchParams(location.search).get('studentAlert');
+let preferAlertView=requestedAlertView==='planner'?'planner':requestedAlertView==='history'?'history':requestedAlertView==='update'?'reminders':null;
 let clinicianRecordsLoadedAt=0,clinicianRefreshPending=null,clinicianRefreshVisible=null;
 let notifyRefreshVisible=null,notifyTimer=null,notifyLoading=null,noticeCache=[];
 let feedbackCache=new Map();
@@ -13,11 +15,12 @@ import {mediaWidget,attachPracticePhotos,getPracticePhotos,setPracticePhotos,sav
 import {writtenDay,recordVolume,calendarIndex,monthVolume} from './record-calendar.mjs';
 import {renderWritingCalendar as mountWritingCalendar} from './writing-calendar.mjs';
 import {mountDailyCheckins} from './daily-checkin.mjs';
-import {mountLifePlanner} from './life-planner.mjs?v=20261230-1';
-const lpCss=document.createElement('link');lpCss.rel='stylesheet';lpCss.href=new URL('./life-planner.css?v=20261230-1',import.meta.url).href;document.head.append(lpCss);
+import {mountLifePlanner} from './life-planner.mjs?v=20261230-2';
+const lpCss=document.createElement('link');lpCss.rel='stylesheet';lpCss.href=new URL('./life-planner.css?v=20261230-2',import.meta.url).href;document.head.append(lpCss);
 import {feedbackMarkup,installFeedbackActions} from './feedback-ui.mjs';
 import {setupPushPanel} from './push-client.mjs';
-import {setupStudentReminderPanel} from './student-reminders.mjs';
+import {syncPlannerAlerts} from './student-alerts.mjs?v=20261230-2';
+import {setupStudentReminderPanel} from './student-reminders.mjs?v=20261230-2';
 const CFG=window.ILDAN_SUPABASE_CONFIG||{};
 const configured=Boolean(/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(CFG.url||'')
  && /^sb_publishable_|^eyJ/.test(CFG.publishableKey||'')
@@ -92,7 +95,7 @@ async function api(path,{method='GET',body}={}){
  if(error||!session?.access_token)throw Error('로그인이 필요합니다.');
  const headers={Authorization:'Bearer '+session.access_token,apikey:CFG.publishableKey};
  if(method!=='GET')headers['Content-Type']='application/json';
- const base=/^practice-planner(?:[?-]|$)/.test(path)?CFG.apiUrl.replace(/\/ildan-api$/,'/ildan-life-planner'):CFG.apiUrl;
+ const base=/^practice-planner(?:[?-]|$)/.test(path)?CFG.apiUrl.replace(/\/ildan-api$/,'/ildan-life-planner'):/^student-alerts-/.test(path)?CFG.apiUrl.replace(/\/ildan-api$/,'/ildan-student-alerts'):CFG.apiUrl;
  const res=await fetch(base+'/'+path,{
   method,mode:'cors',credentials:'omit',headers,
   ...(method==='GET'?{}:{body:JSON.stringify(body??{})})
@@ -267,7 +270,7 @@ async function refreshAuth(){
  if(!supabase){me=null;render();return;}
  const {data:{session}}=await supabase.auth.getSession();
  if(!session){me=null;if(activeInvite)await inviteLanding();else render();return;}
- try{me=(await api('me')).user;activeView=me.role==='therapist'?'inbox':'write';studentLandingPending=me.role==='student'&&!preferWritingOnLogin;preferWritingOnLogin=false;render();}
+ try{me=(await api('me')).user;activeView=me.role==='therapist'?'inbox':me.role==='student'&&preferAlertView?preferAlertView:'write';studentLandingPending=me.role==='student'&&!preferWritingOnLogin&&!preferAlertView;preferWritingOnLogin=false;preferAlertView=null;render();}
  catch{
   me=null;header();
   const {data:{user}}=await supabase.auth.getUser();
@@ -355,6 +358,8 @@ function initLifePlanner(){
  onQuickDiary:me.role==='student'?savePlannerDiary:undefined,
  onSharedDiaries:me.role==='therapist'?sharedPlannerDiaries:undefined,
  onDiary:(choices,review)=>{activateWorkspace('write');showPlannerDiaryChoices(choices,review);document.querySelector('.workspace-content')?.scrollIntoView({behavior:'smooth',block:'start'});},
+ onPlanSaved:me.role==='student'?async plan=>{try{if(await syncPlannerAlerts(api,plan)){toast('요일별 시간표 알림도 맞춰 저장했어.');$('studentAlertsPanel')?.dispatchEvent(new Event('ildan-alerts-synced'))}}catch{toast('계획은 저장했어. 알림함에서 시간표 알림을 다시 가져와 확인해 줘.')}}:undefined,
+ onAlerts:()=>{activateWorkspace('reminders');document.querySelector('#studentAlertsPanel')?.scrollIntoView({behavior:'smooth',block:'start'});},
  onCoding:()=>{activateWorkspace('coding');document.querySelector('.workspace-content')?.scrollIntoView({behavior:'smooth',block:'start'});},
  onAvailability:enabled=>{if(!root.isConnected)return;if(link){link.hidden=enabled===false;link.style.display=enabled===false?'none':'';}
   if(enabled===true&&studentLandingPending&&activeView==='write'&&!editingPracticeRecord){
@@ -1190,9 +1195,13 @@ document.addEventListener('visibilitychange',()=>{
  if(document.visibilityState==='visible'&&me?.role==='therapist'&&notifyRefreshVisible)void notifyRefreshVisible();
 });
 if(new URLSearchParams(location.search).has('alerts')){activeView='alerts';history.replaceState(null,'',location.pathname+location.hash);}
+if(new URLSearchParams(location.search).has('studentAlert')){history.replaceState(null,'',location.pathname+location.hash);}
 if(new URLSearchParams(location.search).has('reminder')){activeView='write';history.replaceState(null,'',location.pathname+location.hash);}
 navigator.serviceWorker?.addEventListener('message',event=>{
  if(event.data?.kind==='ildan-open-alerts'){activeView='alerts';if(me?.role==='therapist'){activateWorkspace('alerts');void loadNotifications(true);}}
+ if(event.data?.kind==='ildan-open-planner'&&me?.role==='student'){studentLandingPending=false;activateWorkspace('planner');}
+ if(event.data?.kind==='ildan-open-history'&&me?.role==='student'){if($('entryForm')?.elements?.note?.value.trim()&&activeView==='write'){toast('새 선생님 코멘트가 있어. 작성 중인 글을 저장한 뒤 내 기록에서 확인해 줘.');return}studentLandingPending=false;activeView='history';void dashboard();}
+ if(event.data?.kind==='ildan-open-update'&&me?.role==='student'){toast('새 업데이트가 있어. 작성 중인 내용을 저장하고 새로고침해 줘.');}
  if(event.data?.kind==='ildan-open-writing'&&me?.role==='student'){studentLandingPending=false;activeView='write';activateWorkspace('write');}
 });
 installFeedbackActions(app,{isTherapist:()=>me?.role==='therapist',api,refresh:()=>dashboard(),toast,loading});
