@@ -33,6 +33,9 @@ jobs:
           node --check /tmp/planner-index-check.mjs
           node --check test/ildan-sseobom/supabase-staging/app.js
           node --check test/ildan-sseobom/supabase-staging/life-planner.mjs
+          node server/ildan-sseobom/edge-function/student-alerts-test.mjs
+          node -e "const fs=require('node:fs');fs.writeFileSync('/tmp/student-alerts-check.mjs',require('node:module').stripTypeScriptTypes(fs.readFileSync('server/ildan-sseobom/edge-function/student-alerts-index.ts','utf8')))"
+          node --check /tmp/student-alerts-check.mjs
       - name: Verify migration and access in isolated PostgreSQL
         env:
           PGPASSWORD: qa-only-password
@@ -43,3 +46,4 @@ jobs:
         env:
           CHROME_BIN: /usr/bin/google-chrome
         run: python3 test/ildan-sseobom/supabase-staging/life_planner_browser_qa.py
+

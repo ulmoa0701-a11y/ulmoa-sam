@@ -29,6 +29,22 @@ window.remount=role=>mountLifePlanner(document.querySelector('#root'),{role,stud
 await window.remount('student');
 </script></html>'''
             self.send_response(200);self.send_header("Content-Type","text/html; charset=utf-8");self.end_headers();self.wfile.write(html.encode());return
+        if self.path == '/alert-harness':
+            html = """<!doctype html><html lang="ko"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/life-planner.css"><main id="root"></main><script type="module">
+import {setupStudentAlerts,syncPlannerAlerts} from '/student-alerts.mjs';
+const copy=x=>JSON.parse(JSON.stringify(x));
+window.plan={enabled:true,rows:[{id:'p1',time:'09:00',name:'기상',optional:false}],weekdays:{'2':[{id:'p1',time:'10:30',name:'코딩',optional:false}]}};
+window.cfg={scheduleEnabled:false,feedbackEnabled:false,updateEnabled:false,showDetails:false,rules:[],history:[],deviceReady:true,updatedAt:null};
+const api=async(path,opts={})=>{
+ if(path.startsWith('practice-planner'))return copy(window.plan);
+ if(opts.method==='POST'){window.cfg={...window.cfg,...copy(opts.body),updatedAt:'2026-12-30T00:00:00Z'};return {ok:true}}
+ return copy(window.cfg)
+};
+window.sync=()=>syncPlannerAlerts(api,window.plan);
+window.mount=()=>setupStudentAlerts({slot:document.querySelector('#root'),api,toast:()=>{}});
+await window.mount();
+</script></html>"""
+            self.send_response(200);self.send_header("Content-Type","text/html; charset=utf-8");self.end_headers();self.wfile.write(html.encode());return
         super().do_GET()
 
 def check(page):
@@ -227,6 +243,39 @@ def check_quick(page):
     expect(page.get_by_text('가상 공유 일기',exact=True)).to_be_visible()
     expect(page.get_by_text('가상 일기',exact=True)).to_have_count(0)
 
+def check_alerts(page):
+    page.goto(url.replace('/qa-harness','/alert-harness'))
+    expect(page.get_by_role('heading',name='시간표·댓글·업데이트 알림')).to_be_visible()
+    page.get_by_role('button',name='생활계획표에서 가져오기').click()
+    page.get_by_role('button',name='화 1개',exact=True).click()
+    card=page.locator('.sa-rule').first
+    expect(card.get_by_label('시간',exact=True)).to_have_value('10:30')
+    expect(card.get_by_label('활동',exact=True)).to_have_value('코딩')
+    card.get_by_label('나에게 들려줄 문구').fill('코딩 5분만 시작해 볼까?')
+    page.get_by_label('시간표 알림',exact=False).first.check()
+    page.get_by_label('선생님 코멘트 알림',exact=False).check()
+    page.get_by_label('업데이트 알림',exact=False).check()
+    page.get_by_label('알림에 시간·활동·내 문구 표시',exact=False).click()
+    expect(page.locator('.sa-preview').first).to_contain_text('10:30 · 코딩')
+    page.once('dialog',lambda dlg:dlg.accept())
+    page.get_by_role('button',name='알림 설정 저장').click()
+    expect(page.get_by_text('서버에 알림 설정을 저장했어.',exact=False)).to_be_visible()
+    assert page.evaluate("window.cfg.feedbackEnabled && window.cfg.updateEnabled && window.cfg.rules.find(x=>x.day===2).message==='코딩 5분만 시작해 볼까?'")
+    page.evaluate("async()=>{window.plan.weekdays['2'][0].time='11:00';await window.sync();await window.mount()}")
+    page.get_by_role('button',name='화 1개',exact=True).click()
+    expect(page.locator('.sa-rule').first.get_by_label('시간',exact=True)).to_have_value('11:00')
+    expect(page.locator('.sa-rule').first.get_by_label('나에게 들려줄 문구')).to_have_value('코딩 5분만 시작해 볼까?')
+    page.get_by_role('button',name='＋ 화요일 알림 추가',exact=True).click()
+    manual=page.locator('.sa-rule').first
+    manual.get_by_label('활동',exact=True).fill('책 읽기')
+    manual.get_by_label('시간',exact=True).fill('08:30')
+    manual.get_by_label('나에게 들려줄 문구').fill('책 한 장만 읽어볼까?')
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+2")
+    page.once('dialog',lambda dlg:dlg.accept())
+    page.get_by_role('button',name='알림 설정 저장').click()
+    expect(page.get_by_text('서버에 알림 설정을 저장했어.',exact=False)).to_be_visible()
+    assert page.evaluate("window.cfg.rules.some(x=>x.source===null && x.activity==='책 읽기')")
+
 if __name__=="__main__":
     server=ThreadingHTTPServer(("127.0.0.1",0),Handler)
     threading.Thread(target=server.serve_forever,daemon=True).start()
@@ -238,6 +287,7 @@ if __name__=="__main__":
             errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
             check(page)
             check_quick(page)
+            check_alerts(page)
             assert not errors,errors
             page.close()
         browser.close()

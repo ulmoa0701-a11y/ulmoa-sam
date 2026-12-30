@@ -17,7 +17,7 @@ with sync_playwright() as p:
   issues=[]
   page.on('pageerror',lambda e:issues.append(str(e)))
   page.goto(url,wait_until='domcontentloaded',timeout=30000)
-  page.get_by_role('heading',name='내 알림 시간').wait_for(timeout=20000)
+  page.get_by_role('heading',name='휴대폰 알림 연결').wait_for(timeout=20000)
   assert page.get_by_role('heading',name='🔔 알림함').is_visible()
   assert '2026-11-20' in page.locator('#studentReminderHistory').inner_text()
   assert page.locator('#studentReminderTime').input_value()=='19:00'
@@ -31,9 +31,10 @@ with sync_playwright() as p:
   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+3'),('horizontal overflow',width)
   assert not issues,issues
   # No popup permission is requested by page load or by merely saving time.
-  assert page.evaluate('window.__reminderCalls.every(x=>x.path==="student-reminder-settings")')
+  assert page.evaluate('window.__reminderCalls.every(x=>x.path==="student-reminder-settings"||(x.path==="student-alerts-settings"&&x.method==="GET"))')
   results.append(f'{width}px: student inbox, time save, no auto permission, no external calls')
   page.close()
  browser.close()
 server.shutdown()
 print(json.dumps({'result':'PASS','checks':results},ensure_ascii=False))
+
